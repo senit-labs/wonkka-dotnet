@@ -3264,6 +3264,10 @@ public sealed record AssistantKnowledge
     /// <summary>The questions customers ask most, each answered.</summary>
     [JsonPropertyName("faqs")]
     public required IReadOnlyList<AssistantKnowledgeFaqsItem> Faqs { get; init; }
+
+    /// <summary>Topics the assistant always passes to a person instead of answering, from a closed list. `discount_request`: the customer asks for a discount or a better price. `refund_or_return`: a refund, a return or an exchange. `payment_problem`: a payment that failed, was charged twice or did not arrive. `large_order`: buying wholesale or a large quantity. `custom_quote`: a quote for an event, a group or something not in the catalog. `health_question`: a health or medical question, or whether a treatment suits them. `job_or_supplier`: working at the business, selling to it or offering a partnership. One of: "discount_request", "refund_or_return", "payment_problem", "large_order", "custom_quote", "health_question", "job_or_supplier".</summary>
+    [JsonPropertyName("handoff_topics")]
+    public required IReadOnlyList<string> HandoffTopics { get; init; }
 }
 
 public sealed record AssistantKnowledgeWriteFaqsItem
@@ -3321,6 +3325,11 @@ public sealed record AssistantKnowledgeWrite
     [JsonPropertyName("faqs")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<AssistantKnowledgeWriteFaqsItem>? Faqs { get; init; }
+
+    /// <summary>Topics the assistant always passes to a person instead of answering, from a closed list. `discount_request`: the customer asks for a discount or a better price. `refund_or_return`: a refund, a return or an exchange. `payment_problem`: a payment that failed, was charged twice or did not arrive. `large_order`: buying wholesale or a large quantity. `custom_quote`: a quote for an event, a group or something not in the catalog. `health_question`: a health or medical question, or whether a treatment suits them. `job_or_supplier`: working at the business, selling to it or offering a partnership. The list replaces the one there was; send it empty to pass none. One of: "discount_request", "refund_or_return", "payment_problem", "large_order", "custom_quote", "health_question", "job_or_supplier".</summary>
+    [JsonPropertyName("handoff_topics")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? HandoffTopics { get; init; }
 }
 
 public sealed record AvailabilitySlotsItem
@@ -4466,6 +4475,10 @@ public sealed record ClassService
 
     [JsonPropertyName("name")]
     public required string Name { get; init; }
+
+    /// <summary>Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each.</summary>
+    [JsonPropertyName("alternate_names")]
+    public required IReadOnlyList<string> AlternateNames { get; init; }
 
     [JsonPropertyName("description")]
     public required string? Description { get; init; }
@@ -5790,7 +5803,7 @@ public sealed record ErrorIssuesItem
 /// <summary>Why a request failed.</summary>
 public sealed record Error
 {
-    /// <summary>A stable identifier for the error. Branch on this, never on `message`. One of: "auth.missing_key", "auth.invalid_key", "auth.revoked_key", "auth.expired_key", "auth.invalid_token", "auth.insufficient_scope", "location.required", "location.not_found", "location.forbidden", "product.not_found", "product.cannot_delete", "product.stock_not_counted", "product.stock_out_of_range", "product_option.rejected", "advanced_catalog.required", "discount_code.rejected", "order.undo_expired", "order.cannot_reschedule", "order.cannot_delay", "order.not_found", "booking.rejected", "booking.cannot_cancel", "booking.cannot_reschedule", "booking.attendance_rejected", "professional.not_found", "block.not_found", "block.rejected", "hours_change.not_found", "hours_change.rejected", "bookings.not_enabled", "service.not_found", "class.not_found", "enrollment.not_found", "gift_card.not_found", "gift_card.rejected", "membership.not_found", "enrollment.rejected", "enrollment.cannot_cancel", "classes.not_enabled", "membership.rejected", "membership.cannot_cancel", "work_orders.not_enabled", "work_order.not_found", "work_order.rejected", "work_order.stale", "work_order.payment_rejected", "work_order_item.not_found", "work_order_stage.not_found", "asset.not_found", "asset.rejected", "memberships.not_enabled", "membership.cannot_pause", "membership.cannot_resume", "membership.cannot_renew", "membership.schedule_rejected", "membership.benefit_rejected", "class.cannot_cancel", "enrollment.cannot_move", "enrollment.attendance_rejected", "records.not_enabled", "record_type.not_found", "record_request.not_found", "record_request.rejected", "access.not_enabled", "access_check.not_found", "check_in.rejected", "booking.not_found", "order.cannot_move", "order.changed", "order.rejected", "order.cannot_change", "order.payment_rejected", "payments.not_enabled", "api_key.owner_missing", "webhook.invalid_url", "webhook_endpoint.not_found", "webhook_endpoint.limit_reached", "webhook_endpoint.disabled", "webhook_delivery.not_found", "webhook_delivery.already_delivered", "webhook_delivery.in_progress", "quote.not_found", "payment.not_found", "payment.rejected", "booking.payment_rejected", "enrollment.payment_rejected", "live_charge.not_found", "live_charge.rejected", "refund.not_found", "refund.rejected", "dispute.not_found", "membership.coupon_rejected", "invoice.not_found", "customer.not_found", "customer.phone_taken", "customer.document_taken", "customer.identity_conflict", "conversation.not_found", "conversations.not_available", "conversation.window_closed", "conversation.held_by_other", "conversation.send_failed", "conversation.rejected", "commerce.not_enabled", "counter.not_enabled", "cash_shift.not_found", "option_answer.not_found", "request.invalid", "request.invalid_json", "request.unsupported_media_type", "request.too_large", "request.invalid_cursor", "request.not_found", "request.method_not_allowed", "idempotency.invalid_key", "idempotency.key_reused", "idempotency.in_progress", "rate_limit.exceeded", "server.error".</summary>
+    /// <summary>A stable identifier for the error. Branch on this, never on `message`. One of: "auth.missing_key", "auth.invalid_key", "auth.revoked_key", "auth.expired_key", "auth.invalid_token", "auth.insufficient_scope", "location.required", "location.not_found", "location.forbidden", "product.not_found", "product.cannot_delete", "product.stock_not_counted", "product.stock_out_of_range", "product_option.rejected", "advanced_catalog.required", "discount_code.rejected", "order.undo_expired", "order.cannot_reschedule", "order.cannot_delay", "order.not_found", "booking.rejected", "booking.cannot_cancel", "booking.cannot_reschedule", "booking.attendance_rejected", "professional.not_found", "block.not_found", "block.rejected", "assistant_knowledge.rejected", "hours_change.not_found", "hours_change.rejected", "bookings.not_enabled", "service.not_found", "class.not_found", "enrollment.not_found", "gift_card.not_found", "gift_card.rejected", "membership.not_found", "enrollment.rejected", "enrollment.cannot_cancel", "classes.not_enabled", "membership.rejected", "membership.cannot_cancel", "work_orders.not_enabled", "work_order.not_found", "work_order.rejected", "work_order.stale", "work_order.payment_rejected", "work_order_item.not_found", "work_order_stage.not_found", "asset.not_found", "asset.rejected", "memberships.not_enabled", "membership.cannot_pause", "membership.cannot_resume", "membership.cannot_renew", "membership.schedule_rejected", "membership.benefit_rejected", "class.cannot_cancel", "enrollment.cannot_move", "enrollment.attendance_rejected", "records.not_enabled", "record_type.not_found", "record_request.not_found", "record_request.rejected", "access.not_enabled", "access_check.not_found", "check_in.rejected", "booking.not_found", "order.cannot_move", "order.changed", "order.rejected", "order.cannot_change", "order.payment_rejected", "payments.not_enabled", "api_key.owner_missing", "webhook.invalid_url", "webhook_endpoint.not_found", "webhook_endpoint.limit_reached", "webhook_endpoint.disabled", "webhook_delivery.not_found", "webhook_delivery.already_delivered", "webhook_delivery.in_progress", "quote.not_found", "payment.not_found", "payment.rejected", "booking.payment_rejected", "enrollment.payment_rejected", "live_charge.not_found", "live_charge.rejected", "refund.not_found", "refund.rejected", "dispute.not_found", "membership.coupon_rejected", "invoice.not_found", "customer.not_found", "customer.phone_taken", "customer.document_taken", "customer.identity_conflict", "conversation.not_found", "conversations.not_available", "conversation.window_closed", "conversation.held_by_other", "conversation.send_failed", "conversation.rejected", "commerce.not_enabled", "counter.not_enabled", "cash_shift.not_found", "option_answer.not_found", "request.invalid", "request.invalid_json", "request.unsupported_media_type", "request.too_large", "request.invalid_cursor", "request.not_found", "request.method_not_allowed", "idempotency.invalid_key", "idempotency.key_reused", "idempotency.in_progress", "rate_limit.exceeded", "server.error".</summary>
     [JsonPropertyName("code")]
     public required string Code { get; init; }
 
@@ -8247,6 +8260,10 @@ public sealed record Product
     [JsonPropertyName("name")]
     public required string Name { get; init; }
 
+    /// <summary>Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each.</summary>
+    [JsonPropertyName("alternate_names")]
+    public required IReadOnlyList<string> AlternateNames { get; init; }
+
     [JsonPropertyName("description")]
     public required string? Description { get; init; }
 
@@ -8631,6 +8648,11 @@ public sealed record ProductWrite
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
 
+    /// <summary>Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each. The list replaces the one stored, without repeats or the name itself; send it empty to clear them. Left out, they stay as they are.</summary>
+    [JsonPropertyName("alternate_names")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? AlternateNames { get; init; }
+
     /// <summary>The list price, in the minor unit. Required to create a product.</summary>
     [JsonPropertyName("price")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -8720,6 +8742,10 @@ public sealed record Professional
 
     [JsonPropertyName("name")]
     public required string Name { get; init; }
+
+    /// <summary>Other names customers call this person by; the WhatsApp assistant understands them and its search finds the person by any of them. Up to 8, 40 characters each.</summary>
+    [JsonPropertyName("alternate_names")]
+    public required IReadOnlyList<string> AlternateNames { get; init; }
 
     /// <summary>Their photo, when they have one.</summary>
     [JsonPropertyName("avatar_url")]
@@ -9234,6 +9260,10 @@ public sealed record Service
     [JsonPropertyName("name")]
     public required string Name { get; init; }
 
+    /// <summary>Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each.</summary>
+    [JsonPropertyName("alternate_names")]
+    public required IReadOnlyList<string> AlternateNames { get; init; }
+
     /// <summary>Whether customers can book it now: false once it is switched off or left without a price. Lists return only bookable services; an event's data may carry one that is not.</summary>
     [JsonPropertyName("bookable")]
     public required bool Bookable { get; init; }
@@ -9403,6 +9433,11 @@ public sealed record ServiceWrite
     [JsonPropertyName("name")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
+
+    /// <summary>Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each. The list replaces the one stored, without repeats or the name itself; send it empty to clear them. Left out, they stay as they are.</summary>
+    [JsonPropertyName("alternate_names")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? AlternateNames { get; init; }
 
     [JsonPropertyName("description")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
