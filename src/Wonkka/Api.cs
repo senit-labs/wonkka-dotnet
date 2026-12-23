@@ -948,6 +948,24 @@ public sealed class BookingsResource
             body,
             cancellationToken);
 
+    /// <summary>Retrieve how long a rental can be kept</summary>
+    public Task<RentalExtension> RetrieveRentalExtensionAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<RentalExtension>(
+            HttpMethod.Get,
+            $"/bookings/{WonkkaClient.PathId(id)}/extension",
+            null,
+            null,
+            cancellationToken);
+
+    /// <summary>Extend a rental</summary>
+    public Task<Booking> ExtendRentalAsync(string id, RentalExtend body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<Booking>(
+            HttpMethod.Post,
+            $"/bookings/{WonkkaClient.PathId(id)}/extend",
+            null,
+            body,
+            cancellationToken);
+
     /// <summary>Mark a booking's attendance</summary>
     public Task<Booking> MarkAttendanceAsync(string id, BookingAttendance body, CancellationToken cancellationToken = default) =>
         _client.RequestAsync<Booking>(
@@ -1090,6 +1108,7 @@ public sealed class BookingsResource
                 ("date_from", query?.DateFrom),
                 ("date_to", query?.DateTo),
                 ("professional_id", query?.ProfessionalId),
+                ("stay_units", query?.StayUnits),
             },
             null,
             cancellationToken);
@@ -2505,6 +2524,8 @@ public sealed record BookingsRetrieveServiceAvailabilityParams
     public string? DateTo { get; init; }
 
     public string? ProfessionalId { get; init; }
+
+    public long? StayUnits { get; init; }
 }
 
 /// <summary>What narrows <see cref="BookingsResource.ListProfessionalsAsync"/>.</summary>
@@ -3351,6 +3372,35 @@ public sealed record AvailabilitySlotsItem
     public required IReadOnlyList<string> ResourceIds { get; init; }
 }
 
+public sealed record AvailabilityRentalStartsItemLengthsItem
+{
+    /// <summary>How many periods: what `POST /bookings` takes as `stay_units`.</summary>
+    [JsonPropertyName("stay_units")]
+    public required long StayUnits { get; init; }
+
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("ends_at")]
+    public required string EndsAt { get; init; }
+
+    [JsonPropertyName("price")]
+    public required Money Price { get; init; }
+}
+
+public sealed record AvailabilityRentalStartsItem
+{
+    /// <summary>The date it can start on, in the location's time zone.</summary>
+    [JsonPropertyName("date")]
+    public required string Date { get; init; }
+
+    /// <summary>When it is handed over that day: what `POST /bookings` takes as `starts_at`.</summary>
+    [JsonPropertyName("starts_at")]
+    public required string StartsAt { get; init; }
+
+    /// <summary>Each length it can be rented for from that date, with its list price for all of it. It may skip one: one night can be taken or end on a closed day while two are fine.</summary>
+    [JsonPropertyName("lengths")]
+    public required IReadOnlyList<AvailabilityRentalStartsItemLengthsItem> Lengths { get; init; }
+}
+
 /// <summary>The times a service can still be booked, on one day or over a few.</summary>
 public sealed record Availability
 {
@@ -3374,6 +3424,10 @@ public sealed record Availability
 
     [JsonPropertyName("slots")]
     public required IReadOnlyList<AvailabilitySlotsItem> Slots { get; init; }
+
+    /// <summary>For a rental by dates (the service's `rental_terms`), the dates it can start on; its `slots` are empty. Lengths go up to 30 unless its minimum or the `stay_units` asked for is longer. Null for a service booked by the hour.</summary>
+    [JsonPropertyName("rental_starts")]
+    public required IReadOnlyList<AvailabilityRentalStartsItem>? RentalStarts { get; init; }
 }
 
 public sealed record BlockProfessional
@@ -3582,6 +3636,14 @@ public sealed record Booking
     [JsonPropertyName("ends_at")]
     public required string EndsAt { get; init; }
 
+    /// <summary>What a rental by dates was booked in; null for any other booking. One of: "day", "night", "week", "half_month", "month".</summary>
+    [JsonPropertyName("stay_unit")]
+    public required string? StayUnit { get; init; }
+
+    /// <summary>How many periods it was booked for; null for any other booking.</summary>
+    [JsonPropertyName("stay_units")]
+    public required long? StayUnits { get; init; }
+
     [JsonPropertyName("customer")]
     public required BookingCustomer? Customer { get; init; }
 
@@ -3674,14 +3736,19 @@ public sealed record BookingCreate
     [JsonPropertyName("service_id")]
     public required string ServiceId { get; init; }
 
-    /// <summary>When it starts, in ISO 8601.</summary>
+    /// <summary>When it starts, in ISO 8601. For a rental by dates, any time of the date it starts on, in the location's time zone: its hours are the rental's own.</summary>
     [JsonPropertyName("starts_at")]
     public required string StartsAt { get; init; }
 
-    /// <summary>When it ends. Left out, the service's own duration decides.</summary>
+    /// <summary>When it ends. Left out, the service's own duration decides. Not read when `stay_units` is sent.</summary>
     [JsonPropertyName("ends_at")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? EndsAt { get; init; }
+
+    /// <summary>How many periods, for a rental sold that way (the service's `rental_terms`). Left out, they are counted from `starts_at` to `ends_at` and, without an end, it is the fewest the rental takes. Sent for anything else, the booking is refused.</summary>
+    [JsonPropertyName("stay_units")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? StayUnits { get; init; }
 
     /// <summary>Who attends it. Required when the service needs a professional.</summary>
     [JsonPropertyName("professional_id")]
@@ -3940,7 +4007,7 @@ public sealed record BookingRepeatPreviewCreate
 
 public sealed record BookingReschedule
 {
-    /// <summary>When it starts now, in ISO 8601. The booking keeps its length.</summary>
+    /// <summary>When it starts now, in ISO 8601. The booking keeps its length. A rental by dates moves to that date, in the location's time zone, and keeps its hours too.</summary>
     [JsonPropertyName("starts_at")]
     public required string StartsAt { get; init; }
 
@@ -5803,7 +5870,7 @@ public sealed record ErrorIssuesItem
 /// <summary>Why a request failed.</summary>
 public sealed record Error
 {
-    /// <summary>A stable identifier for the error. Branch on this, never on `message`. One of: "auth.missing_key", "auth.invalid_key", "auth.revoked_key", "auth.expired_key", "auth.invalid_token", "auth.insufficient_scope", "location.required", "location.not_found", "location.forbidden", "product.not_found", "product.cannot_delete", "product.stock_not_counted", "product.stock_out_of_range", "product_option.rejected", "advanced_catalog.required", "discount_code.rejected", "order.undo_expired", "order.cannot_reschedule", "order.cannot_delay", "order.not_found", "booking.rejected", "booking.cannot_cancel", "booking.cannot_reschedule", "booking.attendance_rejected", "professional.not_found", "block.not_found", "block.rejected", "assistant_knowledge.rejected", "hours_change.not_found", "hours_change.rejected", "bookings.not_enabled", "service.not_found", "class.not_found", "enrollment.not_found", "gift_card.not_found", "gift_card.rejected", "membership.not_found", "enrollment.rejected", "enrollment.cannot_cancel", "classes.not_enabled", "membership.rejected", "membership.cannot_cancel", "work_orders.not_enabled", "work_order.not_found", "work_order.rejected", "work_order.stale", "work_order.payment_rejected", "work_order_item.not_found", "work_order_stage.not_found", "asset.not_found", "asset.rejected", "memberships.not_enabled", "membership.cannot_pause", "membership.cannot_resume", "membership.cannot_renew", "membership.schedule_rejected", "membership.benefit_rejected", "class.cannot_cancel", "enrollment.cannot_move", "enrollment.attendance_rejected", "records.not_enabled", "record_type.not_found", "record_request.not_found", "record_request.rejected", "access.not_enabled", "access_check.not_found", "check_in.rejected", "booking.not_found", "order.cannot_move", "order.changed", "order.rejected", "order.cannot_change", "order.payment_rejected", "payments.not_enabled", "api_key.owner_missing", "webhook.invalid_url", "webhook_endpoint.not_found", "webhook_endpoint.limit_reached", "webhook_endpoint.disabled", "webhook_delivery.not_found", "webhook_delivery.already_delivered", "webhook_delivery.in_progress", "quote.not_found", "payment.not_found", "payment.rejected", "booking.payment_rejected", "enrollment.payment_rejected", "live_charge.not_found", "live_charge.rejected", "refund.not_found", "refund.rejected", "dispute.not_found", "membership.coupon_rejected", "invoice.not_found", "customer.not_found", "customer.phone_taken", "customer.document_taken", "customer.identity_conflict", "conversation.not_found", "conversations.not_available", "conversation.window_closed", "conversation.held_by_other", "conversation.send_failed", "conversation.rejected", "commerce.not_enabled", "counter.not_enabled", "cash_shift.not_found", "option_answer.not_found", "request.invalid", "request.invalid_json", "request.unsupported_media_type", "request.too_large", "request.invalid_cursor", "request.not_found", "request.method_not_allowed", "idempotency.invalid_key", "idempotency.key_reused", "idempotency.in_progress", "rate_limit.exceeded", "server.error".</summary>
+    /// <summary>A stable identifier for the error. Branch on this, never on `message`. One of: "auth.missing_key", "auth.invalid_key", "auth.revoked_key", "auth.expired_key", "auth.invalid_token", "auth.insufficient_scope", "location.required", "location.not_found", "location.forbidden", "product.not_found", "product.cannot_delete", "product.stock_not_counted", "product.stock_out_of_range", "product_option.rejected", "advanced_catalog.required", "discount_code.rejected", "order.undo_expired", "order.cannot_reschedule", "order.cannot_delay", "order.not_found", "booking.rejected", "booking.cannot_cancel", "booking.cannot_reschedule", "booking.cannot_extend", "booking.attendance_rejected", "professional.not_found", "block.not_found", "block.rejected", "assistant_knowledge.rejected", "hours_change.not_found", "hours_change.rejected", "bookings.not_enabled", "service.not_found", "class.not_found", "enrollment.not_found", "gift_card.not_found", "gift_card.rejected", "membership.not_found", "enrollment.rejected", "enrollment.cannot_cancel", "classes.not_enabled", "membership.rejected", "membership.cannot_cancel", "work_orders.not_enabled", "work_order.not_found", "work_order.rejected", "work_order.stale", "work_order.payment_rejected", "work_order_item.not_found", "work_order_stage.not_found", "asset.not_found", "asset.rejected", "memberships.not_enabled", "membership.cannot_pause", "membership.cannot_resume", "membership.cannot_renew", "membership.schedule_rejected", "membership.benefit_rejected", "class.cannot_cancel", "enrollment.cannot_move", "enrollment.attendance_rejected", "records.not_enabled", "record_type.not_found", "record_request.not_found", "record_request.rejected", "access.not_enabled", "access_check.not_found", "check_in.rejected", "booking.not_found", "order.cannot_move", "order.changed", "order.rejected", "order.cannot_change", "order.payment_rejected", "payments.not_enabled", "api_key.owner_missing", "webhook.invalid_url", "webhook_endpoint.not_found", "webhook_endpoint.limit_reached", "webhook_endpoint.disabled", "webhook_delivery.not_found", "webhook_delivery.already_delivered", "webhook_delivery.in_progress", "quote.not_found", "payment.not_found", "payment.rejected", "booking.payment_rejected", "enrollment.payment_rejected", "live_charge.not_found", "live_charge.rejected", "refund.not_found", "refund.rejected", "dispute.not_found", "membership.coupon_rejected", "invoice.not_found", "customer.not_found", "customer.phone_taken", "customer.document_taken", "customer.identity_conflict", "conversation.not_found", "conversations.not_available", "conversation.window_closed", "conversation.held_by_other", "conversation.send_failed", "conversation.rejected", "commerce.not_enabled", "counter.not_enabled", "cash_shift.not_found", "option_answer.not_found", "request.invalid", "request.invalid_json", "request.unsupported_media_type", "request.too_large", "request.invalid_cursor", "request.not_found", "request.method_not_allowed", "idempotency.invalid_key", "idempotency.key_reused", "idempotency.in_progress", "rate_limit.exceeded", "server.error".</summary>
     [JsonPropertyName("code")]
     public required string Code { get; init; }
 
@@ -9185,6 +9252,115 @@ public sealed record RefundList : IPage<Refund>
     public required string? NextCursor { get; init; }
 }
 
+public sealed record RentalExtend
+{
+    /// <summary>How many periods to add, for a rental sold that way. Send this or `ends_at`.</summary>
+    [JsonPropertyName("added_units")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? AddedUnits { get; init; }
+
+    /// <summary>When it ends now, in ISO 8601: one of the ends `GET /bookings/{id}/extension` lists. The end the booking already has changes nothing, so sending this again is safe.</summary>
+    [JsonPropertyName("ends_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? EndsAt { get; init; }
+
+    /// <summary>Whether the customer is told on WhatsApp. Left out, they are.</summary>
+    [JsonPropertyName("notify_customer")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? NotifyCustomer { get; init; }
+}
+
+public sealed record RentalExtensionOptionsItem
+{
+    /// <summary>When it would end: what `POST /bookings/{id}/extend` takes as `ends_at`.</summary>
+    [JsonPropertyName("ends_at")]
+    public required string EndsAt { get; init; }
+
+    /// <summary>How many periods that adds; null for a rental by the hour.</summary>
+    [JsonPropertyName("added_units")]
+    public required long? AddedUnits { get; init; }
+
+    /// <summary>What that adds to the booking's total.</summary>
+    [JsonPropertyName("price")]
+    public required Money Price { get; init; }
+}
+
+/// <summary>Until when a rental can be kept, and what that costs.</summary>
+public sealed record RentalExtension
+{
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("booking_id")]
+    public required string BookingId { get; init; }
+
+    /// <summary>When the rental ends now.</summary>
+    [JsonPropertyName("ends_at")]
+    public required string EndsAt { get; init; }
+
+    /// <summary>Every end it can be kept until, soonest first; empty when its unit is taken right after.</summary>
+    [JsonPropertyName("options")]
+    public required IReadOnlyList<RentalExtensionOptionsItem> Options { get; init; }
+}
+
+/// <summary>How a rental sold by dates works.</summary>
+public sealed record RentalTerms
+{
+    /// <summary>What one period is, and what the price is for: a `day` (a bike, a car), a `night` (a cabin), a `week`, a `half_month` of 15 days or a `month`, from a date to the same one of the next month (a parking space). One of: "day", "night", "week", "half_month", "month".</summary>
+    [JsonPropertyName("unit")]
+    public required string Unit { get; init; }
+
+    /// <summary>When it is handed over on its first day, as `HH:MM` in the location's time zone.</summary>
+    [JsonPropertyName("start_time")]
+    public required string StartTime { get; init; }
+
+    /// <summary>When it comes back, as `HH:MM`. No later than `start_time`, it ends on the date its last period is complete: one night, the next day; one month from the 5th, the 5th. Later than `start_time`, on the date before: one day comes back the same day. By the night it is never later.</summary>
+    [JsonPropertyName("end_time")]
+    public required string EndTime { get; init; }
+
+    /// <summary>The fewest periods it is rented for.</summary>
+    [JsonPropertyName("min_units")]
+    public required long MinUnits { get; init; }
+
+    /// <summary>The most periods it is rented for; null: no limit of its own, up to 90 days or nights, 52 weeks, 24 half months or 12 months.</summary>
+    [JsonPropertyName("max_units")]
+    public required long? MaxUnits { get; init; }
+
+    /// <summary>Whether it only starts and ends while the location is open.</summary>
+    [JsonPropertyName("within_hours")]
+    public required bool WithinHours { get; init; }
+}
+
+public sealed record RentalTermsWrite
+{
+    /// <summary>What one period is, and what the price is for: a `day` (a bike, a car), a `night` (a cabin), a `week`, a `half_month` of 15 days or a `month`, from a date to the same one of the next month (a parking space). One of: "day", "night", "week", "half_month", "month".</summary>
+    [JsonPropertyName("unit")]
+    public required string Unit { get; init; }
+
+    /// <summary>When it is handed over on its first day, as `HH:MM` in the location's time zone.</summary>
+    [JsonPropertyName("start_time")]
+    public required string StartTime { get; init; }
+
+    /// <summary>When it comes back, as `HH:MM`. No later than `start_time`, it ends on the date its last period is complete: one night, the next day; one month from the 5th, the 5th. Later than `start_time`, on the date before: one day comes back the same day. By the night it is never later.</summary>
+    [JsonPropertyName("end_time")]
+    public required string EndTime { get; init; }
+
+    /// <summary>The fewest periods it is rented for. Left out, 1.</summary>
+    [JsonPropertyName("min_units")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? MinUnits { get; init; }
+
+    /// <summary>The most periods it is rented for. Left out or null, no limit of its own: up to 90 days or nights, 52 weeks, 24 half months or 12 months.</summary>
+    [JsonPropertyName("max_units")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<long?> MaxUnits { get; init; }
+
+    /// <summary>Whether it only starts and ends while the location is open. `false` for a place that takes guests on a day its desk is closed. Left out, `true`.</summary>
+    [JsonPropertyName("within_hours")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? WithinHours { get; init; }
+}
+
 public sealed record ServiceCategory
 {
     [JsonPropertyName("id")]
@@ -9253,7 +9429,7 @@ public sealed record Service
     [JsonPropertyName("external_id")]
     public required string? ExternalId { get; init; }
 
-    /// <summary>An appointment with the business, or something it rents out by the hour. One of: "appointment", "rental".</summary>
+    /// <summary>An appointment with the business, or something it rents out. One of: "appointment", "rental".</summary>
     [JsonPropertyName("kind")]
     public required string Kind { get; init; }
 
@@ -9278,10 +9454,15 @@ public sealed record Service
     [JsonPropertyName("category")]
     public required ServiceCategory? Category { get; init; }
 
-    /// <summary>How long a booking of it lasts.</summary>
+    /// <summary>How long a booking of it lasts. 1440 for a rental by dates: `rental_terms` says how it is sold.</summary>
     [JsonPropertyName("duration_minutes")]
     public required long? DurationMinutes { get; init; }
 
+    /// <summary>Set when it is rented by dates: it is booked by dates (`rental_starts` of its availability, `stay_units` of a booking) and not by the hour. Null for an appointment or a rental by the hour.</summary>
+    [JsonPropertyName("rental_terms")]
+    public required RentalTerms? RentalTerms { get; init; }
+
+    /// <summary>What it costs. With `rental_terms`, what one period costs.</summary>
     [JsonPropertyName("price")]
     public required Money? Price { get; init; }
 
@@ -9374,7 +9555,7 @@ public sealed record ServiceSyncResult
     [JsonPropertyName("status")]
     public required string Status { get; init; }
 
-    /// <summary>Why it was skipped. `name_duration_and_price_required`: the code is new and a service cannot be created without the three. `kind_cannot_change`: the `kind` sent is not the service's own. `external_id_taken`: something else of the location's catalog (a product, a class or a plan) already has that code. `rejected`: the business's own rules refused it; `detail` says why. One of: "name_duration_and_price_required", "kind_cannot_change", "external_id_taken", "rejected".</summary>
+    /// <summary>Why it was skipped. `name_duration_and_price_required`: the code is new and a service cannot be created without the three (a rental by dates needs no duration). `kind_cannot_change`: the `kind` sent is not the service's own. `external_id_taken`: something else of the location's catalog (a product, a class or a plan) already has that code. `rejected`: the business's own rules refused it; `detail` says why. One of: "name_duration_and_price_required", "kind_cannot_change", "external_id_taken", "rejected".</summary>
     [JsonPropertyName("reason")]
     public required string? Reason { get; init; }
 
@@ -9383,7 +9564,7 @@ public sealed record ServiceSyncResult
     public required string? Detail { get; init; }
 }
 
-/// <summary>The list price, in the minor unit. Required to create a service.</summary>
+/// <summary>The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period.</summary>
 public sealed record ServiceWritePrice
 {
     [JsonPropertyName("amount")]
@@ -9424,7 +9605,7 @@ public sealed record ServiceWrite
     [JsonPropertyName("external_id")]
     public required string ExternalId { get; init; }
 
-    /// <summary>What a new service is: an appointment (the default) or something rented by the hour. A service never changes kind. One of: "appointment", "rental".</summary>
+    /// <summary>What a new service is: an appointment (the default) or something rented out, which one sent with `rental_terms` always is. A service never changes kind. One of: "appointment", "rental".</summary>
     [JsonPropertyName("kind")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Kind { get; init; }
@@ -9443,15 +9624,20 @@ public sealed record ServiceWrite
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Description { get; init; }
 
-    /// <summary>How long a booking of it lasts. Required to create a service.</summary>
+    /// <summary>How long a booking of it lasts. Required to create a service. A rental by dates (`rental_terms`) does not need it.</summary>
     [JsonPropertyName("duration_minutes")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? DurationMinutes { get; init; }
 
-    /// <summary>The list price, in the minor unit. Required to create a service.</summary>
+    /// <summary>The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period.</summary>
     [JsonPropertyName("price")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ServiceWritePrice? Price { get; init; }
+
+    /// <summary>Set to rent it by dates instead of by the hour: a cabin, a car. The object replaces the terms the rental had. `null` goes back to renting it by the hour and needs `duration_minutes`. Left out, nothing changes. Bookings already made stay as they are.</summary>
+    [JsonPropertyName("rental_terms")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<RentalTermsWrite?> RentalTerms { get; init; }
 
     /// <summary>`false` withdraws the service: it can no longer be booked, and its history stays. `true` brings it back.</summary>
     [JsonPropertyName("active")]
