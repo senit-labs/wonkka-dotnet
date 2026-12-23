@@ -14,7 +14,7 @@
 
   <PropertyGroup>
     <PackageId>Wonkka</PackageId>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Authors>Wonkka</Authors>
     <Description>The official .NET SDK for the Wonkka API.</Description>
     <PackageTags>wonkka;api;sdk;whatsapp;orders;bookings</PackageTags>
