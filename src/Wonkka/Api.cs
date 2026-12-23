@@ -1109,6 +1109,7 @@ public sealed class BookingsResource
                 ("date_to", query?.DateTo),
                 ("professional_id", query?.ProfessionalId),
                 ("stay_units", query?.StayUnits),
+                ("stay_unit", query?.StayUnit),
             },
             null,
             cancellationToken);
@@ -2526,6 +2527,9 @@ public sealed record BookingsRetrieveServiceAvailabilityParams
     public string? ProfessionalId { get; init; }
 
     public long? StayUnits { get; init; }
+
+    /// <summary>One of: "day", "night", "week", "half_month", "month".</summary>
+    public string? StayUnit { get; init; }
 }
 
 /// <summary>What narrows <see cref="BookingsResource.ListProfessionalsAsync"/>.</summary>
@@ -3425,6 +3429,10 @@ public sealed record Availability
     [JsonPropertyName("slots")]
     public required IReadOnlyList<AvailabilitySlotsItem> Slots { get; init; }
 
+    /// <summary>For a rental by dates, the period `rental_starts` counts and prices: the one asked for, or the rental's own. What `POST /bookings` takes as `stay_unit`. Null for a service booked by the hour. One of: "day", "night", "week", "half_month", "month".</summary>
+    [JsonPropertyName("stay_unit")]
+    public required string? StayUnit { get; init; }
+
     /// <summary>For a rental by dates (the service's `rental_terms`), the dates it can start on; its `slots` are empty. Lengths go up to 30 unless its minimum or the `stay_units` asked for is longer. Null for a service booked by the hour.</summary>
     [JsonPropertyName("rental_starts")]
     public required IReadOnlyList<AvailabilityRentalStartsItem>? RentalStarts { get; init; }
@@ -3740,15 +3748,20 @@ public sealed record BookingCreate
     [JsonPropertyName("starts_at")]
     public required string StartsAt { get; init; }
 
-    /// <summary>When it ends. Left out, the service's own duration decides. Not read when `stay_units` is sent.</summary>
+    /// <summary>When it ends. Left out, the service's own duration decides. Not read when `stay_units` is sent. For a rental by dates, any time of the date it ends on: without `stay_unit`, the booking takes the cheapest of the periods it is sold by that goes exactly from one date to the other.</summary>
     [JsonPropertyName("ends_at")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? EndsAt { get; init; }
 
-    /// <summary>How many periods, for a rental sold that way (the service's `rental_terms`). Left out, they are counted from `starts_at` to `ends_at` and, without an end, it is the fewest the rental takes. Sent for anything else, the booking is refused.</summary>
+    /// <summary>How many periods of `stay_unit`, for a rental by dates (the service's `rental_terms`). Left out, they are counted from `starts_at` to `ends_at` and, without an end, it is the fewest the rental takes. Sent for anything else, the booking is refused.</summary>
     [JsonPropertyName("stay_units")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? StayUnits { get; init; }
+
+    /// <summary>Which of the periods the rental is sold by: the `unit` of its `rental_terms` or of one in `other_rates`, at that one's price. Left out, it is the rental's own `unit`, or the cheapest that fits when only `ends_at` is sent. Any other, or one sent for a service not rented by dates, is refused. One of: "day", "night", "week", "half_month", "month".</summary>
+    [JsonPropertyName("stay_unit")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StayUnit { get; init; }
 
     /// <summary>Who attends it. Required when the service needs a professional.</summary>
     [JsonPropertyName("professional_id")]
@@ -9254,7 +9267,7 @@ public sealed record RefundList : IPage<Refund>
 
 public sealed record RentalExtend
 {
-    /// <summary>How many periods to add, for a rental sold that way. Send this or `ends_at`.</summary>
+    /// <summary>How many periods to add, of the kind it was booked by (its `stay_unit`), for a rental sold that way. Send this or `ends_at`.</summary>
     [JsonPropertyName("added_units")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? AddedUnits { get; init; }
@@ -9303,6 +9316,57 @@ public sealed record RentalExtension
     public required IReadOnlyList<RentalExtensionOptionsItem> Options { get; init; }
 }
 
+/// <summary>Another period a rental is sold by, at its own price.</summary>
+public sealed record RentalRate
+{
+    /// <summary>What one period of this rate is. Neither the rental's own `unit` nor another rate's. One of: "day", "night", "week", "half_month", "month".</summary>
+    [JsonPropertyName("unit")]
+    public required string Unit { get; init; }
+
+    [JsonPropertyName("price")]
+    public required Money Price { get; init; }
+
+    /// <summary>The fewest periods it is rented for.</summary>
+    [JsonPropertyName("min_units")]
+    public required long MinUnits { get; init; }
+
+    /// <summary>The most periods it is rented for; null: no limit of its own, up to 90 days or nights, 52 weeks, 24 half months or 12 months.</summary>
+    [JsonPropertyName("max_units")]
+    public required long? MaxUnits { get; init; }
+}
+
+/// <summary>What one period of this rate costs, in the minor unit.</summary>
+public sealed record RentalRateWritePrice
+{
+    [JsonPropertyName("amount")]
+    public required long Amount { get; init; }
+
+    /// <summary>Must be the workspace's currency.</summary>
+    [JsonPropertyName("currency")]
+    public required string Currency { get; init; }
+}
+
+public sealed record RentalRateWrite
+{
+    /// <summary>What one period of this rate is. Neither the rental's own `unit` nor another rate's. One of: "day", "night", "week", "half_month", "month".</summary>
+    [JsonPropertyName("unit")]
+    public required string Unit { get; init; }
+
+    /// <summary>What one period of this rate costs, in the minor unit.</summary>
+    [JsonPropertyName("price")]
+    public required RentalRateWritePrice Price { get; init; }
+
+    /// <summary>The fewest periods it is rented for. Left out, 1.</summary>
+    [JsonPropertyName("min_units")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? MinUnits { get; init; }
+
+    /// <summary>The most periods it is rented for. Left out or null, no limit of its own: up to 90 days or nights, 52 weeks, 24 half months or 12 months.</summary>
+    [JsonPropertyName("max_units")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<long?> MaxUnits { get; init; }
+}
+
 /// <summary>How a rental sold by dates works.</summary>
 public sealed record RentalTerms
 {
@@ -9329,6 +9393,10 @@ public sealed record RentalTerms
     /// <summary>Whether it only starts and ends while the location is open.</summary>
     [JsonPropertyName("within_hours")]
     public required bool WithinHours { get; init; }
+
+    /// <summary>The other periods it is sold by, each at its own price; empty when it is sold only by its `unit`.</summary>
+    [JsonPropertyName("other_rates")]
+    public required IReadOnlyList<RentalRate> OtherRates { get; init; }
 }
 
 public sealed record RentalTermsWrite
@@ -9359,6 +9427,11 @@ public sealed record RentalTermsWrite
     [JsonPropertyName("within_hours")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? WithinHours { get; init; }
+
+    /// <summary>The other periods it is sold by, each at its own price: a bed by the night that is also rented by the week and by the month. They share its hours and its units. The list replaces the saved one, and an empty one removes them. Left out, the saved ones stay, except one with the `unit` you send as the rental's own.</summary>
+    [JsonPropertyName("other_rates")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<RentalRateWrite>? OtherRates { get; init; }
 }
 
 public sealed record ServiceCategory
@@ -9462,7 +9535,7 @@ public sealed record Service
     [JsonPropertyName("rental_terms")]
     public required RentalTerms? RentalTerms { get; init; }
 
-    /// <summary>What it costs. With `rental_terms`, what one period costs.</summary>
+    /// <summary>What it costs. With `rental_terms`, what one period of its `unit` costs; the ones in `other_rates` have their own price.</summary>
     [JsonPropertyName("price")]
     public required Money? Price { get; init; }
 
@@ -9564,7 +9637,7 @@ public sealed record ServiceSyncResult
     public required string? Detail { get; init; }
 }
 
-/// <summary>The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period.</summary>
+/// <summary>The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period of its `unit`; the ones in `other_rates` have their own.</summary>
 public sealed record ServiceWritePrice
 {
     [JsonPropertyName("amount")]
@@ -9629,12 +9702,12 @@ public sealed record ServiceWrite
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? DurationMinutes { get; init; }
 
-    /// <summary>The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period.</summary>
+    /// <summary>The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period of its `unit`; the ones in `other_rates` have their own.</summary>
     [JsonPropertyName("price")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ServiceWritePrice? Price { get; init; }
 
-    /// <summary>Set to rent it by dates instead of by the hour: a cabin, a car. The object replaces the terms the rental had. `null` goes back to renting it by the hour and needs `duration_minutes`. Left out, nothing changes. Bookings already made stay as they are.</summary>
+    /// <summary>Set to rent it by dates instead of by the hour: a cabin, a car. The object replaces the terms the rental had, except `other_rates`, which stay when they are left out. `null` goes back to renting it by the hour and needs `duration_minutes`. Left out, nothing changes. Bookings already made stay as they are.</summary>
     [JsonPropertyName("rental_terms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<RentalTermsWrite?> RentalTerms { get; init; }
