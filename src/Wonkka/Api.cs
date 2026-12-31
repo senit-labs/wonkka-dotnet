@@ -3905,6 +3905,22 @@ public sealed record BookingCustomer
     public required string? Phone { get; init; }
 }
 
+public sealed record BookingVisit
+{
+    [JsonPropertyName("address")]
+    public required string Address { get; init; }
+
+    /// <summary>How to find or enter it: the floor, the doorbell.</summary>
+    [JsonPropertyName("details")]
+    public required string? Details { get; init; }
+
+    [JsonPropertyName("latitude")]
+    public required double? Latitude { get; init; }
+
+    [JsonPropertyName("longitude")]
+    public required double? Longitude { get; init; }
+}
+
 /// <summary>A time a customer reserved.</summary>
 public sealed record Booking
 {
@@ -3966,6 +3982,10 @@ public sealed record Booking
     /// <summary>Who comes, when it is not the customer who booked.</summary>
     [JsonPropertyName("attendee_name")]
     public required string? AttendeeName { get; init; }
+
+    /// <summary>Where the business goes, for a service it gives at the customer's address. Null when the customer comes to the business.</summary>
+    [JsonPropertyName("visit")]
+    public required BookingVisit? Visit { get; init; }
 
     /// <summary>Whether the customer came, as the team marked it once the time started. Null while nobody said: it is not a no-show by default. One of: "attended", "no_show".</summary>
     [JsonPropertyName("attendance")]
@@ -4033,6 +4053,26 @@ public sealed record BookingCancel
     public bool? NotifyCustomer { get; init; }
 }
 
+/// <summary>Where the business goes. Required when the service's `place` is `customer`, and not read for any other. The zones the business serves bind only what customers book on their own, so check them before booking.</summary>
+public sealed record BookingCreateVisit
+{
+    [JsonPropertyName("address")]
+    public required string Address { get; init; }
+
+    /// <summary>How to find or enter it: the floor, the doorbell.</summary>
+    [JsonPropertyName("details")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Details { get; init; }
+
+    [JsonPropertyName("latitude")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Latitude { get; init; }
+
+    [JsonPropertyName("longitude")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Longitude { get; init; }
+}
+
 public sealed record BookingCreate
 {
     /// <summary>Your own id for the booking. Sending the same one again creates nothing new and answers with the booking already made, so a retry is safe. An id another kind of record holds, or a record outside the key's location, is refused with `request.invalid` on `external_id`; so is the same id sent for a different customer by a key without `bookings:read`.</summary>
@@ -4051,6 +4091,11 @@ public sealed record BookingCreate
 
     [JsonPropertyName("service_id")]
     public required string ServiceId { get; init; }
+
+    /// <summary>Where the business goes. Required when the service's `place` is `customer`, and not read for any other. The zones the business serves bind only what customers book on their own, so check them before booking.</summary>
+    [JsonPropertyName("visit")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BookingCreateVisit? Visit { get; init; }
 
     /// <summary>When it starts, in ISO 8601. For a rental by dates, any time of the date it starts on, in the location's time zone: its hours are the rental's own.</summary>
     [JsonPropertyName("starts_at")]
@@ -10163,6 +10208,10 @@ public sealed record Service
     [JsonPropertyName("alternate_names")]
     public required IReadOnlyList<string> AlternateNames { get; init; }
 
+    /// <summary>Where it is given: `business`, the customer comes; `customer`, the business goes to the customer's address, which `createBooking` then asks for in `visit`. One of: "business", "customer".</summary>
+    [JsonPropertyName("place")]
+    public required string Place { get; init; }
+
     /// <summary>Whether customers can book it now: false once it is switched off or left without a price. Lists return only bookable services; an event's data may carry one that is not.</summary>
     [JsonPropertyName("bookable")]
     public required bool Bookable { get; init; }
@@ -11389,7 +11438,7 @@ public sealed record WorkOrderStage
     [JsonPropertyName("name")]
     public required string Name { get; init; }
 
-    /// <summary>One of: "received", "diagnosis", "quote", "in_progress", "waiting", "ready", "delivered", "canceled".</summary>
+    /// <summary>One of: "requested", "received", "diagnosis", "quote", "in_progress", "waiting", "ready", "delivered", "canceled".</summary>
     [JsonPropertyName("kind")]
     public required string Kind { get; init; }
 }
@@ -11493,7 +11542,7 @@ public sealed record WorkOrder
     [JsonPropertyName("asset")]
     public required WorkOrderAsset Asset { get; init; }
 
-    /// <summary>The drop-off booking, when there was one.</summary>
+    /// <summary>The booking it came with: the drop-off, or the visit to the customer.</summary>
     [JsonPropertyName("booking_id")]
     public required string? BookingId { get; init; }
 

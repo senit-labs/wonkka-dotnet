@@ -42,7 +42,7 @@ public sealed class WonkkaClientOptions
 public sealed partial class WonkkaClient : IDisposable
 {
     /// <summary>The SDK's version, as the <c>User-Agent</c> sends it.</summary>
-    public const string Version = "1.6.0";
+    public const string Version = "1.7.0";
 
     // The longest the client waits because the API asked it to.
     private const double LongestWaitSeconds = 60;
