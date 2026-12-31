@@ -81,6 +81,10 @@ public sealed partial class WonkkaClient
 
     public WorkOrdersResource WorkOrders => _workOrders ??= new WorkOrdersResource(this);
 
+    private DiningRoomResource? _diningRoom;
+
+    public DiningRoomResource DiningRoom => _diningRoom ??= new DiningRoomResource(this);
+
     private InvoicesResource? _invoices;
 
     public InvoicesResource Invoices => _invoices ??= new InvoicesResource(this);
@@ -218,6 +222,18 @@ public sealed class ProductsResource
                 ("location_id", query?.LocationId),
             },
             null,
+            cancellationToken);
+
+    /// <summary>Mark products as sold out or available</summary>
+    public Task<ProductAvailabilityList> SetAvailabilityAsync(ProductAvailabilityRequest body, ProductsSetAvailabilityParams? query = null, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<ProductAvailabilityList>(
+            HttpMethod.Post,
+            "/products/availability",
+            new (string, object?)[]
+            {
+                ("location_id", query?.LocationId),
+            },
+            body,
             cancellationToken);
 
     /// <summary>Mark option answers sold out or back</summary>
@@ -1526,6 +1542,7 @@ public sealed class PaymentsResource
                 ("enrollment_id", query?.EnrollmentId),
                 ("membership_id", query?.MembershipId),
                 ("work_order_id", query?.WorkOrderId),
+                ("table_reservation_id", query?.TableReservationId),
                 ("customer_id", query?.CustomerId),
             },
             null,
@@ -1883,6 +1900,211 @@ public sealed class WorkOrdersResource
             cancellationToken);
 }
 
+/// <summary>The diningRoom endpoints: <c>wonkka.DiningRoom</c>.</summary>
+public sealed class DiningRoomResource
+{
+    private readonly WonkkaClient _client;
+
+    internal DiningRoomResource(WonkkaClient client) => _client = client;
+
+    /// <summary>List tables</summary>
+    public Task<DiningTableList> ListTablesAsync(DiningRoomListTablesParams? query = null, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<DiningTableList>(
+            HttpMethod.Get,
+            "/tables",
+            new (string, object?)[]
+            {
+                ("location_id", query?.LocationId),
+            },
+            null,
+            cancellationToken);
+
+    /// <summary>Retrieve the dining room's settings</summary>
+    public Task<DiningSettings> RetrieveDiningSettingsAsync(DiningRoomRetrieveDiningSettingsParams? query = null, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<DiningSettings>(
+            HttpMethod.Get,
+            "/dining-settings",
+            new (string, object?)[]
+            {
+                ("location_id", query?.LocationId),
+            },
+            null,
+            cancellationToken);
+
+    /// <summary>List table bills</summary>
+    public Task<TableBillList> ListTableBillsAsync(DiningRoomListTableBillsParams? query = null, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableBillList>(
+            HttpMethod.Get,
+            "/table-bills",
+            new (string, object?)[]
+            {
+                ("limit", query?.Limit),
+                ("cursor", query?.Cursor),
+                ("location_id", query?.LocationId),
+                ("status", query?.Status),
+                ("table_id", query?.TableId),
+                ("opened_after", query?.OpenedAfter),
+            },
+            null,
+            cancellationToken);
+
+    /// <summary>Retrieve a table bill</summary>
+    public Task<TableBill> RetrieveTableBillAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableBill>(
+            HttpMethod.Get,
+            $"/table-bills/{WonkkaClient.PathId(id)}",
+            null,
+            null,
+            cancellationToken);
+
+    /// <summary>Open a table's bill</summary>
+    public Task<TableBill> OpenTableBillAsync(TableBillCreate body, DiningRoomOpenTableBillParams? query = null, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableBill>(
+            HttpMethod.Post,
+            "/table-bills",
+            new (string, object?)[]
+            {
+                ("location_id", query?.LocationId),
+            },
+            body,
+            cancellationToken);
+
+    /// <summary>Update a table bill</summary>
+    public Task<TableBill> UpdateTableBillAsync(string id, TableBillUpdate body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableBill>(
+            HttpMethod.Post,
+            $"/table-bills/{WonkkaClient.PathId(id)}",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Order for a table</summary>
+    public Task<Order> CreateTableBillOrderAsync(string id, TableBillOrder body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<Order>(
+            HttpMethod.Post,
+            $"/table-bills/{WonkkaClient.PathId(id)}/orders",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Move a bill to another table</summary>
+    public Task<TableBill> MoveTableBillAsync(string id, TableBillMove body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableBill>(
+            HttpMethod.Post,
+            $"/table-bills/{WonkkaClient.PathId(id)}/move",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Record a table's payment</summary>
+    public Task<TableBill> RecordTableBillPaymentAsync(string id, TableBillPayment body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableBill>(
+            HttpMethod.Post,
+            $"/table-bills/{WonkkaClient.PathId(id)}/payments",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Close a table's bill</summary>
+    public Task<TableBill> CloseTableBillAsync(string id, CloseTableBillBody body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableBill>(
+            HttpMethod.Post,
+            $"/table-bills/{WonkkaClient.PathId(id)}/close",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Retrieve the free times for a table</summary>
+    public Task<TableAvailability> RetrieveTableAvailabilityAsync(DiningRoomRetrieveTableAvailabilityParams query, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableAvailability>(
+            HttpMethod.Get,
+            "/table-availability",
+            new (string, object?)[]
+            {
+                ("location_id", query.LocationId),
+                ("date", query.Date),
+                ("guests", query.Guests),
+                ("area_id", query.AreaId),
+            },
+            null,
+            cancellationToken);
+
+    /// <summary>List table reservations</summary>
+    public Task<TableReservationList> ListTableReservationsAsync(DiningRoomListTableReservationsParams? query = null, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableReservationList>(
+            HttpMethod.Get,
+            "/table-reservations",
+            new (string, object?)[]
+            {
+                ("limit", query?.Limit),
+                ("cursor", query?.Cursor),
+                ("location_id", query?.LocationId),
+                ("status", query?.Status),
+                ("starts_after", query?.StartsAfter),
+                ("starts_before", query?.StartsBefore),
+                ("customer_id", query?.CustomerId),
+            },
+            null,
+            cancellationToken);
+
+    /// <summary>Retrieve a table reservation</summary>
+    public Task<TableReservation> RetrieveTableReservationAsync(string id, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableReservation>(
+            HttpMethod.Get,
+            $"/table-reservations/{WonkkaClient.PathId(id)}",
+            null,
+            null,
+            cancellationToken);
+
+    /// <summary>Reserve a table</summary>
+    public Task<TableReservation> CreateTableReservationAsync(TableReservationCreate body, DiningRoomCreateTableReservationParams? query = null, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableReservation>(
+            HttpMethod.Post,
+            "/table-reservations",
+            new (string, object?)[]
+            {
+                ("location_id", query?.LocationId),
+            },
+            body,
+            cancellationToken);
+
+    /// <summary>Update a table reservation</summary>
+    public Task<TableReservation> UpdateTableReservationAsync(string id, TableReservationUpdate body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableReservation>(
+            HttpMethod.Post,
+            $"/table-reservations/{WonkkaClient.PathId(id)}",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Cancel a table reservation</summary>
+    public Task<TableReservation> CancelTableReservationAsync(string id, TableReservationCancel body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableReservation>(
+            HttpMethod.Post,
+            $"/table-reservations/{WonkkaClient.PathId(id)}/cancel",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Seat a table reservation</summary>
+    public Task<TableReservation> SeatTableReservationAsync(string id, TableReservationSeat body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableReservation>(
+            HttpMethod.Post,
+            $"/table-reservations/{WonkkaClient.PathId(id)}/seat",
+            null,
+            body,
+            cancellationToken);
+
+    /// <summary>Mark a table reservation as a no-show</summary>
+    public Task<TableReservation> MarkTableReservationNoShowAsync(string id, MarkTableReservationNoShowBody body, CancellationToken cancellationToken = default) =>
+        _client.RequestAsync<TableReservation>(
+            HttpMethod.Post,
+            $"/table-reservations/{WonkkaClient.PathId(id)}/no-show",
+            null,
+            body,
+            cancellationToken);
+}
+
 /// <summary>The invoices endpoints: <c>wonkka.Invoices</c>.</summary>
 public sealed class InvoicesResource
 {
@@ -2089,6 +2311,12 @@ public sealed record ProductsListStockAdjustmentsParams : ICursorQuery<ProductsL
 
     ProductsListStockAdjustmentsParams ICursorQuery<ProductsListStockAdjustmentsParams, StockAdjustment>.WithCursor(string? cursor) =>
         this with { Cursor = cursor };
+}
+
+/// <summary>What narrows <see cref="ProductsResource.SetAvailabilityAsync"/>.</summary>
+public sealed record ProductsSetAvailabilityParams
+{
+    public string? LocationId { get; init; }
 }
 
 /// <summary>What narrows <see cref="ProductsResource.SetOptionAnswersAvailabilityAsync"/>.</summary>
@@ -2721,6 +2949,8 @@ public sealed record PaymentsListParams : ICursorQuery<PaymentsListParams, Payme
 
     public string? WorkOrderId { get; init; }
 
+    public string? TableReservationId { get; init; }
+
     public string? CustomerId { get; init; }
 
     PaymentsListParams ICursorQuery<PaymentsListParams, Payment>.WithCursor(string? cursor) =>
@@ -2811,6 +3041,84 @@ public sealed record WorkOrdersListAssetsParams : ICursorQuery<WorkOrdersListAss
 
     WorkOrdersListAssetsParams ICursorQuery<WorkOrdersListAssetsParams, Asset>.WithCursor(string? cursor) =>
         this with { Cursor = cursor };
+}
+
+/// <summary>What narrows <see cref="DiningRoomResource.ListTablesAsync"/>.</summary>
+public sealed record DiningRoomListTablesParams
+{
+    public string? LocationId { get; init; }
+}
+
+/// <summary>What narrows <see cref="DiningRoomResource.RetrieveDiningSettingsAsync"/>.</summary>
+public sealed record DiningRoomRetrieveDiningSettingsParams
+{
+    public string? LocationId { get; init; }
+}
+
+/// <summary>What narrows <see cref="DiningRoomResource.ListTableBillsAsync"/>.</summary>
+public sealed record DiningRoomListTableBillsParams : ICursorQuery<DiningRoomListTableBillsParams, TableBill>
+{
+    public long? Limit { get; init; }
+
+    public string? Cursor { get; init; }
+
+    public string? LocationId { get; init; }
+
+    /// <summary>One of: "open", "closed".</summary>
+    public string? Status { get; init; }
+
+    public string? TableId { get; init; }
+
+    public string? OpenedAfter { get; init; }
+
+    DiningRoomListTableBillsParams ICursorQuery<DiningRoomListTableBillsParams, TableBill>.WithCursor(string? cursor) =>
+        this with { Cursor = cursor };
+}
+
+/// <summary>What narrows <see cref="DiningRoomResource.OpenTableBillAsync"/>.</summary>
+public sealed record DiningRoomOpenTableBillParams
+{
+    public string? LocationId { get; init; }
+}
+
+/// <summary>What narrows <see cref="DiningRoomResource.RetrieveTableAvailabilityAsync"/>.</summary>
+public sealed record DiningRoomRetrieveTableAvailabilityParams
+{
+    public string? LocationId { get; init; }
+
+    public required string Date { get; init; }
+
+    public required long Guests { get; init; }
+
+    public string? AreaId { get; init; }
+}
+
+/// <summary>What narrows <see cref="DiningRoomResource.ListTableReservationsAsync"/>.</summary>
+public sealed record DiningRoomListTableReservationsParams : ICursorQuery<DiningRoomListTableReservationsParams, TableReservation>
+{
+    public long? Limit { get; init; }
+
+    public string? Cursor { get; init; }
+
+    public string? LocationId { get; init; }
+
+    /// <summary>One of: "awaiting_deposit", "confirmed", "seated", "no_show", "canceled".</summary>
+    public string? Status { get; init; }
+
+    public string? StartsAfter { get; init; }
+
+    public string? StartsBefore { get; init; }
+
+    public string? CustomerId { get; init; }
+
+    DiningRoomListTableReservationsParams ICursorQuery<DiningRoomListTableReservationsParams, TableReservation>.WithCursor(string? cursor) =>
+        this with { Cursor = cursor };
+}
+
+/// <summary>What narrows <see cref="DiningRoomResource.CreateTableReservationAsync"/>.</summary>
+public sealed record DiningRoomCreateTableReservationParams
+{
+    public string? LocationId { get; init; }
 }
 
 /// <summary>What narrows <see cref="WorkOrdersResource.ListAsync"/>.</summary>
@@ -2906,7 +3214,7 @@ public sealed record EventsListParams : ICursorQuery<EventsListParams, Event>
 
     public string? Cursor { get; init; }
 
-    /// <summary>One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
+    /// <summary>One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "table_bill.opened", "table_bill.updated", "table_bill.closed", "table_reservation.created", "table_reservation.updated", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
     public string? Type { get; init; }
 
     EventsListParams ICursorQuery<EventsListParams, Event>.WithCursor(string? cursor) =>
@@ -3016,7 +3324,7 @@ public sealed record AccountApiKey
     [JsonPropertyName("name")]
     public required string Name { get; init; }
 
-    /// <summary>One of: "locations:read", "products:read", "products:write", "customers:read", "customers:write", "customers.notes:read", "customers.notes:write", "records:read", "records:write", "conversations:read", "conversations:write", "messages:read", "surveys:read", "assistant.knowledge:read", "assistant.knowledge:write", "orders:read", "orders:write", "bookings:read", "bookings:write", "services:write", "classes:read", "classes:write", "memberships:read", "memberships:write", "work_orders:read", "work_orders:write", "access:read", "access:write", "payments:read", "payments:write", "refunds:write", "invoices:read", "events:read", "webhooks:read", "webhooks:write".</summary>
+    /// <summary>One of: "locations:read", "products:read", "products:write", "customers:read", "customers:write", "customers.notes:read", "customers.notes:write", "records:read", "records:write", "conversations:read", "conversations:write", "messages:read", "surveys:read", "assistant.knowledge:read", "assistant.knowledge:write", "orders:read", "orders:write", "bookings:read", "bookings:write", "services:write", "classes:read", "classes:write", "memberships:read", "memberships:write", "work_orders:read", "work_orders:write", "dining:read", "dining:write", "access:read", "access:write", "payments:read", "payments:write", "refunds:write", "invoices:read", "events:read", "webhooks:read", "webhooks:write".</summary>
     [JsonPropertyName("scopes")]
     public required IReadOnlyList<string> Scopes { get; init; }
 
@@ -3038,7 +3346,7 @@ public sealed record Account
     [JsonPropertyName("workspace")]
     public required AccountWorkspace Workspace { get; init; }
 
-    /// <summary>What the workspace has switched on in the locations the key reaches. An endpoint of a module that is off answers with its `*.not_enabled` error. One of: "reservations", "rentals", "classes", "memberships", "access", "commerce", "counter", "work_orders", "records", "payments", "staff", "resources", "analytics", "advanced_catalog", "satisfaction_surveys", "automatic_printing", "electronic_invoicing".</summary>
+    /// <summary>What the workspace has switched on in the locations the key reaches. An endpoint of a module that is off answers with its `*.not_enabled` error. One of: "reservations", "rentals", "classes", "memberships", "access", "commerce", "counter", "dining", "work_orders", "records", "payments", "staff", "resources", "analytics", "advanced_catalog", "satisfaction_surveys", "automatic_printing", "electronic_invoicing".</summary>
     [JsonPropertyName("modules")]
     public required IReadOnlyList<string> Modules { get; init; }
 
@@ -5329,6 +5637,220 @@ public sealed record DeliveryOptions
     public required IReadOnlyList<DeliveryOptionsSlotsItem> Slots { get; init; }
 }
 
+public sealed record DiningSettingsCover
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("price")]
+    public required Money Price { get; init; }
+
+    [JsonPropertyName("note")]
+    public required string? Note { get; init; }
+}
+
+public sealed record DiningSettingsTips
+{
+    /// <summary>Whether a tip is suggested when a table is charged.</summary>
+    [JsonPropertyName("suggested")]
+    public required bool Suggested { get; init; }
+
+    /// <summary>The percentages suggested, none of them chosen.</summary>
+    [JsonPropertyName("percents")]
+    public required IReadOnlyList<long> Percents { get; init; }
+
+    /// <summary>The least a tip must be, where the country's law sets one: a payment with less is refused. Null elsewhere.</summary>
+    [JsonPropertyName("minimum_percent")]
+    public required long? MinimumPercent { get; init; }
+}
+
+public sealed record DiningSettingsKitchen
+{
+    [JsonPropertyName("open")]
+    public required bool Open { get; init; }
+
+    /// <summary>When it stops taking orders, or takes them again. Null when that is not known.</summary>
+    [JsonPropertyName("changes_at")]
+    public required string? ChangesAt { get; init; }
+}
+
+public sealed record DiningSettingsWaitersItem
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record DiningSettingsAreasItem
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("outdoors")]
+    public required bool Outdoors { get; init; }
+
+    [JsonPropertyName("covered")]
+    public required bool Covered { get; init; }
+
+    [JsonPropertyName("heated")]
+    public required bool Heated { get; init; }
+
+    /// <summary>Whether a customer may ask to sit there.</summary>
+    [JsonPropertyName("bookable")]
+    public required bool Bookable { get; init; }
+}
+
+public sealed record DiningSettingsReservations
+{
+    /// <summary>Whether customers can reserve a table.</summary>
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+
+    /// <summary>How long a table is kept for whoever reserved it.</summary>
+    [JsonPropertyName("duration_minutes")]
+    public required long DurationMinutes { get; init; }
+
+    /// <summary>The largest group that reserves on its own; the team arranges a bigger one.</summary>
+    [JsonPropertyName("max_guests")]
+    public required long MaxGuests { get; init; }
+
+    /// <summary>How long before it a time can still be reserved.</summary>
+    [JsonPropertyName("notice_minutes")]
+    public required long NoticeMinutes { get; init; }
+
+    /// <summary>How many days ahead a table can be reserved.</summary>
+    [JsonPropertyName("days_ahead")]
+    public required long DaysAhead { get; init; }
+
+    /// <summary>What the business asks per person to keep a table, taken off the bill. Null when it asks nothing.</summary>
+    [JsonPropertyName("deposit_per_guest")]
+    public required Money? DepositPerGuest { get; init; }
+
+    /// <summary>A customer who cancels this many hours before gets the deposit back. Null: it is not returned.</summary>
+    [JsonPropertyName("refund_hours")]
+    public required long? RefundHours { get; init; }
+}
+
+/// <summary>How a location's dining room works.</summary>
+public sealed record DiningSettings
+{
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("location_id")]
+    public required string LocationId { get; init; }
+
+    /// <summary>The location's time zone, which its hours are read in.</summary>
+    [JsonPropertyName("timezone")]
+    public required string Timezone { get; init; }
+
+    /// <summary>What each person who pays it is charged with a table's first order. Null when none is charged. Wonkka adds it by itself: never send it as an item.</summary>
+    [JsonPropertyName("cover")]
+    public required DiningSettingsCover? Cover { get; init; }
+
+    /// <summary>Whether an order a diner sends from the table's QR is paid before it goes to the kitchen.</summary>
+    [JsonPropertyName("pay_ahead")]
+    public required bool PayAhead { get; init; }
+
+    [JsonPropertyName("tips")]
+    public required DiningSettingsTips Tips { get; init; }
+
+    /// <summary>Whether the kitchen takes orders now. Null when it keeps no hours of its own.</summary>
+    [JsonPropertyName("kitchen")]
+    public required DiningSettingsKitchen? Kitchen { get; init; }
+
+    /// <summary>Who serves tables, for a bill and its tips.</summary>
+    [JsonPropertyName("waiters")]
+    public required IReadOnlyList<DiningSettingsWaitersItem> Waiters { get; init; }
+
+    /// <summary>The parts of the room with tables.</summary>
+    [JsonPropertyName("areas")]
+    public required IReadOnlyList<DiningSettingsAreasItem> Areas { get; init; }
+
+    [JsonPropertyName("reservations")]
+    public required DiningSettingsReservations Reservations { get; init; }
+}
+
+public sealed record DiningTableFloor
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record DiningTableArea
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+/// <summary>A table of the dining room.</summary>
+public sealed record DiningTable
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("location_id")]
+    public required string LocationId { get; init; }
+
+    /// <summary>Its name or number, as the team and its QR say it.</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>How many people it sits.</summary>
+    [JsonPropertyName("seats")]
+    public required long Seats { get; init; }
+
+    [JsonPropertyName("floor")]
+    public required DiningTableFloor Floor { get; init; }
+
+    /// <summary>The part of the room it is in: a zone, the bar, or its floor when it is in none. Null when nothing says.</summary>
+    [JsonPropertyName("area")]
+    public required DiningTableArea? Area { get; init; }
+
+    /// <summary>What it needs now, the most urgent first: `new_order` has an order nobody accepted, `calling` asked for someone, `bill_requested` asked for the bill, `ready` has dishes to bring, `taken` is in use and needs nothing, and `free` has no open bill. One of: "free", "taken", "new_order", "calling", "bill_requested", "ready".</summary>
+    [JsonPropertyName("status")]
+    public required string Status { get; init; }
+
+    /// <summary>Its open bill. Null while it is free.</summary>
+    [JsonPropertyName("bill_id")]
+    public required string? BillId { get; init; }
+
+    /// <summary>The next reservation the team gave this table, when it is within three hours.</summary>
+    [JsonPropertyName("next_reservation_id")]
+    public required string? NextReservationId { get; init; }
+
+    /// <summary>The digital menu for this table, which its QR opens: an order sent from it goes on the table's bill. Null when the business has no site.</summary>
+    [JsonPropertyName("menu_url")]
+    public required string? MenuUrl { get; init; }
+}
+
+public sealed record DiningTableList : IPage<DiningTable>
+{
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("data")]
+    public required IReadOnlyList<DiningTable> Data { get; init; }
+
+    /// <summary>Send it as `cursor` to read the next page. Null on the last page.</summary>
+    [JsonPropertyName("next_cursor")]
+    public required string? NextCursor { get; init; }
+}
+
 public sealed record DiscountCodeDiscount
 {
     /// <summary>One of: "percentage", "fixed".</summary>
@@ -5883,7 +6405,7 @@ public sealed record ErrorIssuesItem
 /// <summary>Why a request failed.</summary>
 public sealed record Error
 {
-    /// <summary>A stable identifier for the error. Branch on this, never on `message`. One of: "auth.missing_key", "auth.invalid_key", "auth.revoked_key", "auth.expired_key", "auth.invalid_token", "auth.insufficient_scope", "location.required", "location.not_found", "location.forbidden", "product.not_found", "product.cannot_delete", "product.stock_not_counted", "product.stock_out_of_range", "product_option.rejected", "advanced_catalog.required", "discount_code.rejected", "order.undo_expired", "order.cannot_reschedule", "order.cannot_delay", "order.not_found", "booking.rejected", "booking.cannot_cancel", "booking.cannot_reschedule", "booking.cannot_extend", "booking.attendance_rejected", "professional.not_found", "block.not_found", "block.rejected", "assistant_knowledge.rejected", "hours_change.not_found", "hours_change.rejected", "bookings.not_enabled", "service.not_found", "class.not_found", "enrollment.not_found", "gift_card.not_found", "gift_card.rejected", "membership.not_found", "enrollment.rejected", "enrollment.cannot_cancel", "classes.not_enabled", "membership.rejected", "membership.cannot_cancel", "work_orders.not_enabled", "work_order.not_found", "work_order.rejected", "work_order.stale", "work_order.payment_rejected", "work_order_item.not_found", "work_order_stage.not_found", "asset.not_found", "asset.rejected", "memberships.not_enabled", "membership.cannot_pause", "membership.cannot_resume", "membership.cannot_renew", "membership.schedule_rejected", "membership.benefit_rejected", "class.cannot_cancel", "enrollment.cannot_move", "enrollment.attendance_rejected", "records.not_enabled", "record_type.not_found", "record_request.not_found", "record_request.rejected", "access.not_enabled", "access_check.not_found", "check_in.rejected", "booking.not_found", "order.cannot_move", "order.changed", "order.rejected", "order.cannot_change", "order.payment_rejected", "payments.not_enabled", "api_key.owner_missing", "webhook.invalid_url", "webhook_endpoint.not_found", "webhook_endpoint.limit_reached", "webhook_endpoint.disabled", "webhook_delivery.not_found", "webhook_delivery.already_delivered", "webhook_delivery.in_progress", "quote.not_found", "payment.not_found", "payment.rejected", "booking.payment_rejected", "enrollment.payment_rejected", "live_charge.not_found", "live_charge.rejected", "refund.not_found", "refund.rejected", "dispute.not_found", "membership.coupon_rejected", "invoice.not_found", "customer.not_found", "customer.phone_taken", "customer.document_taken", "customer.identity_conflict", "conversation.not_found", "conversations.not_available", "conversation.window_closed", "conversation.held_by_other", "conversation.send_failed", "conversation.rejected", "commerce.not_enabled", "counter.not_enabled", "cash_shift.not_found", "option_answer.not_found", "request.invalid", "request.invalid_json", "request.unsupported_media_type", "request.too_large", "request.invalid_cursor", "request.not_found", "request.method_not_allowed", "idempotency.invalid_key", "idempotency.key_reused", "idempotency.in_progress", "rate_limit.exceeded", "server.error".</summary>
+    /// <summary>A stable identifier for the error. Branch on this, never on `message`. One of: "auth.missing_key", "auth.invalid_key", "auth.revoked_key", "auth.expired_key", "auth.invalid_token", "auth.insufficient_scope", "location.required", "location.not_found", "location.forbidden", "product.not_found", "product.cannot_delete", "product.stock_not_counted", "product.stock_out_of_range", "product_option.rejected", "advanced_catalog.required", "discount_code.rejected", "order.undo_expired", "order.cannot_reschedule", "order.cannot_delay", "order.not_found", "booking.rejected", "booking.cannot_cancel", "booking.cannot_reschedule", "booking.cannot_extend", "booking.attendance_rejected", "professional.not_found", "block.not_found", "block.rejected", "assistant_knowledge.rejected", "hours_change.not_found", "dining.not_enabled", "table_bill.not_found", "table_bill.closed", "table_bill.rejected", "table_bill.order_rejected", "table_bill.payment_rejected", "table_bill.cannot_close", "table_reservation.not_found", "table_reservation.rejected", "table_reservation.cannot_cancel", "hours_change.rejected", "bookings.not_enabled", "service.not_found", "class.not_found", "enrollment.not_found", "gift_card.not_found", "gift_card.rejected", "membership.not_found", "enrollment.rejected", "enrollment.cannot_cancel", "classes.not_enabled", "membership.rejected", "membership.cannot_cancel", "work_orders.not_enabled", "work_order.not_found", "work_order.rejected", "work_order.stale", "work_order.payment_rejected", "work_order_item.not_found", "work_order_stage.not_found", "asset.not_found", "asset.rejected", "memberships.not_enabled", "membership.cannot_pause", "membership.cannot_resume", "membership.cannot_renew", "membership.schedule_rejected", "membership.benefit_rejected", "class.cannot_cancel", "enrollment.cannot_move", "enrollment.attendance_rejected", "records.not_enabled", "record_type.not_found", "record_request.not_found", "record_request.rejected", "access.not_enabled", "access_check.not_found", "check_in.rejected", "booking.not_found", "order.cannot_move", "order.changed", "order.rejected", "order.cannot_change", "order.payment_rejected", "payments.not_enabled", "api_key.owner_missing", "webhook.invalid_url", "webhook_endpoint.not_found", "webhook_endpoint.limit_reached", "webhook_endpoint.disabled", "webhook_delivery.not_found", "webhook_delivery.already_delivered", "webhook_delivery.in_progress", "quote.not_found", "payment.not_found", "payment.rejected", "booking.payment_rejected", "enrollment.payment_rejected", "live_charge.not_found", "live_charge.rejected", "refund.not_found", "refund.rejected", "dispute.not_found", "membership.coupon_rejected", "invoice.not_found", "customer.not_found", "customer.phone_taken", "customer.document_taken", "customer.identity_conflict", "conversation.not_found", "conversations.not_available", "conversation.window_closed", "conversation.held_by_other", "conversation.send_failed", "conversation.rejected", "commerce.not_enabled", "counter.not_enabled", "cash_shift.not_found", "option_answer.not_found", "request.invalid", "request.invalid_json", "request.unsupported_media_type", "request.too_large", "request.invalid_cursor", "request.not_found", "request.method_not_allowed", "idempotency.invalid_key", "idempotency.key_reused", "idempotency.in_progress", "rate_limit.exceeded", "server.error".</summary>
     [JsonPropertyName("code")]
     public required string Code { get; init; }
 
@@ -5910,7 +6432,7 @@ public sealed record Event
     [JsonPropertyName("object")]
     public required string Object { get; init; }
 
-    /// <summary>One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
+    /// <summary>One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "table_bill.opened", "table_bill.updated", "table_bill.closed", "table_reservation.created", "table_reservation.updated", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
     [JsonPropertyName("type")]
     public required string Type { get; init; }
 
@@ -5918,7 +6440,7 @@ public sealed record Event
     [JsonPropertyName("created_at")]
     public required string CreatedAt { get; init; }
 
-    /// <summary>What the event is about as it is now, told apart by its `object`: an order, a location's order settings, a product, a booking, a service, a professional, a block, a class session, an enrollment, a membership, a check-in, a customer, a customer record, a conversation, a message, a survey response, a payment, an invoice, a work order or an asset (a credit note is an invoice with `kind: credit_note`). Null when it no longer exists, except a removed block, which is sent as it was, and a deleted product, which is sent as its `id` with `deleted: true`.</summary>
+    /// <summary>What the event is about as it is now, told apart by its `object`: an order, a location's order settings, a product, a booking, a service, a professional, a block, a class session, an enrollment, a membership, a check-in, a customer, a customer record, a conversation, a message, a survey response, a payment, an invoice, a work order, an asset, a table bill or a table reservation (a credit note is an invoice with `kind: credit_note`). Null when it no longer exists, except a removed block, which is sent as it was, and a deleted product, which is sent as its `id` with `deleted: true`.</summary>
     [JsonPropertyName("data")]
     public required JsonElement? Data { get; init; }
 }
@@ -6262,7 +6784,7 @@ public sealed record InvoiceList : IPage<Invoice>
 
 public sealed record LiveChargePays
 {
-    /// <summary>One of: "order", "booking", "enrollment", "membership", "work_order".</summary>
+    /// <summary>One of: "order", "booking", "enrollment", "membership", "work_order", "table_reservation".</summary>
     [JsonPropertyName("type")]
     public required string Type { get; init; }
 
@@ -6421,7 +6943,7 @@ public sealed record Location
     [JsonPropertyName("payment_window_minutes")]
     public required long? PaymentWindowMinutes { get; init; }
 
-    /// <summary>What the location has switched on that the owner's plan includes. An endpoint of a module that is off here answers with its `*.not_enabled` error. One of: "reservations", "rentals", "classes", "memberships", "access", "commerce", "counter", "work_orders", "records", "payments", "staff", "resources", "analytics", "advanced_catalog", "satisfaction_surveys", "automatic_printing", "electronic_invoicing".</summary>
+    /// <summary>What the location has switched on that the owner's plan includes. An endpoint of a module that is off here answers with its `*.not_enabled` error. One of: "reservations", "rentals", "classes", "memberships", "access", "commerce", "counter", "dining", "work_orders", "records", "payments", "staff", "resources", "analytics", "advanced_catalog", "satisfaction_surveys", "automatic_printing", "electronic_invoicing".</summary>
     [JsonPropertyName("modules")]
     public required IReadOnlyList<string> Modules { get; init; }
 
@@ -7246,7 +7768,7 @@ public sealed record OrderFulfillmentDeliveryWindow
 
 public sealed record OrderFulfillment
 {
-    /// <summary>One of: "pickup", "delivery", "shipping".</summary>
+    /// <summary>How it reaches the customer; `dine_in` is eaten at a table of the location. One of: "pickup", "delivery", "shipping", "dine_in".</summary>
     [JsonPropertyName("mode")]
     public required string Mode { get; init; }
 
@@ -7391,6 +7913,30 @@ public sealed record OrderPromotionsItem
     public required Money Amount { get; init; }
 }
 
+public sealed record OrderDiningTable
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record OrderDining
+{
+    /// <summary>The table it is taken to. Null until they sit down, and on a bill at no table.</summary>
+    [JsonPropertyName("table")]
+    public required OrderDiningTable? Table { get; init; }
+
+    /// <summary>The table bill it is on. Null until they sit down.</summary>
+    [JsonPropertyName("bill_id")]
+    public required string? BillId { get; init; }
+
+    /// <summary>The table reservation it was ordered ahead for.</summary>
+    [JsonPropertyName("reservation_id")]
+    public required string? ReservationId { get; init; }
+}
+
 /// <summary>Products a customer ordered.</summary>
 public sealed record Order
 {
@@ -7466,6 +8012,10 @@ public sealed record Order
     /// <summary>Where the order came from: WhatsApp, the panel (`dashboard`), the in-store counter, an import, this API or Wonkka itself. One of: "whatsapp", "dashboard", "counter", "import", "api", "system".</summary>
     [JsonPropertyName("source")]
     public required string Source { get; init; }
+
+    /// <summary>Where it is eaten, for a `dine_in` order. Null for any other.</summary>
+    [JsonPropertyName("dining")]
+    public required OrderDining? Dining { get; init; }
 
     /// <summary>A moment in UTC, in ISO 8601.</summary>
     [JsonPropertyName("created_at")]
@@ -7752,7 +8302,7 @@ public sealed record OrderProgress
 
 public sealed record OrderQuoteFulfillment
 {
-    /// <summary>One of: "pickup", "delivery", "shipping".</summary>
+    /// <summary>One of: "pickup", "delivery", "shipping", "dine_in".</summary>
     [JsonPropertyName("mode")]
     public required string Mode { get; init; }
 
@@ -7801,7 +8351,7 @@ public sealed record OrderQuotePromotionsItem
 
 public sealed record OrderQuoteBlockedByItem
 {
-    /// <summary>`intake_paused`: the business is not taking orders now. `below_minimum`: what goes to an address adds up to less than the minimum. One of: "intake_paused", "below_minimum".</summary>
+    /// <summary>`intake_paused`: the business is not taking orders now. `below_minimum`: what goes to an address adds up to less than the minimum. `off_menu`: something in it is only sold at other hours (`menu_hours` in the order settings). One of: "intake_paused", "below_minimum", "off_menu".</summary>
     [JsonPropertyName("reason")]
     public required string Reason { get; init; }
 
@@ -7901,6 +8451,34 @@ public sealed record OrderReschedule
     public bool? NotifyCustomer { get; init; }
 }
 
+public sealed record OrderSettingsMenuHoursItemHours
+{
+    [JsonPropertyName("start_time")]
+    public required string StartTime { get; init; }
+
+    [JsonPropertyName("end_time")]
+    public required string EndTime { get; init; }
+}
+
+public sealed record OrderSettingsMenuHoursItem
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>The days it runs on in the location's week, 0 being Sunday.</summary>
+    [JsonPropertyName("weekdays")]
+    public required IReadOnlyList<long> Weekdays { get; init; }
+
+    [JsonPropertyName("hours")]
+    public required OrderSettingsMenuHoursItemHours Hours { get; init; }
+
+    [JsonPropertyName("product_ids")]
+    public required IReadOnlyList<string> ProductIds { get; init; }
+
+    [JsonPropertyName("category_ids")]
+    public required IReadOnlyList<string> CategoryIds { get; init; }
+}
+
 /// <summary>Whether orders are being taken right now.</summary>
 public sealed record OrderSettingsIntake
 {
@@ -7949,6 +8527,10 @@ public sealed record OrderSettings
     /// <summary>The ways an order can be paid here. `cash` is paid when it is picked up or delivered, never for a shipment. One of: "online", "online_transfer", "bank_transfer", "cash".</summary>
     [JsonPropertyName("payment_methods")]
     public required IReadOnlyList<string> PaymentMethods { get; init; }
+
+    /// <summary>Parts of the catalog only sold at some hours, on the location's clock. A product in several is sold during each; one in none, at any time.</summary>
+    [JsonPropertyName("menu_hours")]
+    public required IReadOnlyList<OrderSettingsMenuHoursItem> MenuHours { get; init; }
 
     /// <summary>Whether orders are being taken right now.</summary>
     [JsonPropertyName("intake")]
@@ -8080,7 +8662,7 @@ public sealed record PaymentSettlement
 
 public sealed record PaymentPays
 {
-    /// <summary>One of: "order", "booking", "enrollment", "membership", "work_order".</summary>
+    /// <summary>One of: "order", "booking", "enrollment", "membership", "work_order", "table_reservation".</summary>
     [JsonPropertyName("type")]
     public required string Type { get; init; }
 
@@ -8164,7 +8746,7 @@ public sealed record Payment
     [JsonPropertyName("external_id")]
     public required string? ExternalId { get; init; }
 
-    /// <summary>What it pays for: an order, a booking, an enrollment, a membership or a work order, by its `id`. Null for a payment asked for on its own.</summary>
+    /// <summary>What it pays for: an order, a booking, an enrollment, a membership, a work order or the deposit of a table reservation, by its `id`. Null for a payment asked for on its own.</summary>
     [JsonPropertyName("pays")]
     public required PaymentPays? Pays { get; init; }
 
@@ -8321,6 +8903,13 @@ public sealed record ProductCategory
     public required string Name { get; init; }
 }
 
+public sealed record ProductSoldOut
+{
+    /// <summary>When it comes back by itself. Null: once someone says it is back.</summary>
+    [JsonPropertyName("until")]
+    public required string? Until { get; init; }
+}
+
 /// <summary>Something the business sells.</summary>
 public sealed record Product
 {
@@ -8391,6 +8980,10 @@ public sealed record Product
     [JsonPropertyName("category")]
     public required ProductCategory? Category { get; init; }
 
+    /// <summary>Set while the business marked it as run out, whatever its `stock` says: `available` is 0 meanwhile. Null when it is not. One that comes back by itself sends no event.</summary>
+    [JsonPropertyName("sold_out")]
+    public required ProductSoldOut? SoldOut { get; init; }
+
     /// <summary>Whether customers can be offered the product.</summary>
     [JsonPropertyName("active")]
     public required bool Active { get; init; }
@@ -8398,6 +8991,10 @@ public sealed record Product
     /// <summary>Whether the business recommends it first.</summary>
     [JsonPropertyName("featured")]
     public required bool Featured { get; init; }
+
+    /// <summary>For food: who it suits, such as `gluten_free`, and the allergens it contains, such as `contains_milk`. Empty means the business has not said, never that it contains none. One of: "gluten_free", "vegan", "vegetarian", "lactose_free", "contains_gluten", "contains_milk", "contains_egg", "contains_fish", "contains_shellfish", "contains_peanuts", "contains_nuts", "contains_soy", "contains_sesame", "contains_sulphites".</summary>
+    [JsonPropertyName("food_labels")]
+    public required IReadOnlyList<string> FoodLabels { get; init; }
 
     /// <summary>What the business asks about each unit ordered, such as its scent or whether the customer brings a container. Send the answers picked in the order's `items[].answers`. Empty when it asks nothing.</summary>
     [JsonPropertyName("options")]
@@ -8410,6 +9007,41 @@ public sealed record Product
     /// <summary>A moment in UTC, in ISO 8601.</summary>
     [JsonPropertyName("updated_at")]
     public required string UpdatedAt { get; init; }
+}
+
+public sealed record ProductAvailabilityList : IPage<Product>
+{
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("data")]
+    public required IReadOnlyList<Product> Data { get; init; }
+
+    /// <summary>Send it as `cursor` to read the next page. Null on the last page.</summary>
+    [JsonPropertyName("next_cursor")]
+    public required string? NextCursor { get; init; }
+}
+
+public sealed record ProductAvailabilityRequestProductsItem
+{
+    /// <summary>The product's `id`, or `ext:` followed by your `external_id`.</summary>
+    [JsonPropertyName("product_id")]
+    public required string ProductId { get; init; }
+
+    /// <summary>`false` marks it sold out: nobody can order it, on WhatsApp, the digital menu, the counter or here. `true` puts it back.</summary>
+    [JsonPropertyName("available")]
+    public required bool Available { get; init; }
+
+    /// <summary>For one sold out: `today` puts it back by itself the next morning, at 6 on the location's clock; `back` waits until it is made available again. Left out, `today`. One of: "today", "back".</summary>
+    [JsonPropertyName("until")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Until { get; init; }
+}
+
+public sealed record ProductAvailabilityRequest
+{
+    [JsonPropertyName("products")]
+    public required IReadOnlyList<ProductAvailabilityRequestProductsItem> Products { get; init; }
 }
 
 public sealed record ProductDeleted
@@ -8757,6 +9389,11 @@ public sealed record ProductWrite
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Featured { get; init; }
 
+    /// <summary>For food: who it suits and the allergens it contains. The list replaces the one it had; left out, it stays. A dish that is `gluten_free` cannot also be `contains_gluten`. Families take none: each variant has its own. One of: "gluten_free", "vegan", "vegetarian", "lactose_free", "contains_gluten", "contains_milk", "contains_egg", "contains_fish", "contains_shellfish", "contains_peanuts", "contains_nuts", "contains_soy", "contains_sesame", "contains_sulphites".</summary>
+    [JsonPropertyName("food_labels")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? FoodLabels { get; init; }
+
     /// <summary>`false` withdraws the product: customers are no longer offered it, and its history stays. `true` brings it back. Withdrawing a family withdraws its variants.</summary>
     [JsonPropertyName("active")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -8873,6 +9510,15 @@ public sealed record PromotionDiscount
     public required Money? Amount { get; init; }
 }
 
+public sealed record PromotionHours
+{
+    [JsonPropertyName("start_time")]
+    public required string StartTime { get; init; }
+
+    [JsonPropertyName("end_time")]
+    public required string EndTime { get; init; }
+}
+
 /// <summary>A discount the business gives without a code. Each line takes the one promotion that saves the most; promotions never add up with each other or with a discount code.</summary>
 public sealed record Promotion
 {
@@ -8932,6 +9578,10 @@ public sealed record Promotion
     /// <summary>The days it runs on in the location's week, 0 being Sunday.</summary>
     [JsonPropertyName("weekdays")]
     public required IReadOnlyList<long> Weekdays { get; init; }
+
+    /// <summary>The hours it runs at on those days, on the location's clock; null is all day. Hours that end at or before they start go on past midnight.</summary>
+    [JsonPropertyName("hours")]
+    public required PromotionHours? Hours { get; init; }
 
     /// <summary>When it applies, no other promotion runs on the same order.</summary>
     [JsonPropertyName("exclusive")]
@@ -9907,6 +10557,616 @@ public sealed record SurveyResponseList : IPage<SurveyResponse>
     public required string? NextCursor { get; init; }
 }
 
+public sealed record TableAvailabilityTimesItem
+{
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("starts_at")]
+    public required string StartsAt { get; init; }
+
+    /// <summary>The same, on the location's clock.</summary>
+    [JsonPropertyName("time")]
+    public required string Time { get; init; }
+
+    /// <summary>Whether a table for them is free and a customer may still reserve that time.</summary>
+    [JsonPropertyName("available")]
+    public required bool Available { get; init; }
+}
+
+/// <summary>When a group gets a table on a day.</summary>
+public sealed record TableAvailability
+{
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("location_id")]
+    public required string LocationId { get; init; }
+
+    /// <summary>The day, as `YYYY-MM-DD` in the location's time zone.</summary>
+    [JsonPropertyName("date")]
+    public required string Date { get; init; }
+
+    [JsonPropertyName("guests")]
+    public required long Guests { get; init; }
+
+    /// <summary>The time zone the location keeps its hours in.</summary>
+    [JsonPropertyName("timezone")]
+    public required string Timezone { get; init; }
+
+    /// <summary>The day's times. Empty when the location is closed.</summary>
+    [JsonPropertyName("times")]
+    public required IReadOnlyList<TableAvailabilityTimesItem> Times { get; init; }
+}
+
+public sealed record TableBillTable
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record TableBillWaitersItem
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record TableBillOrdersItem
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("reference")]
+    public required string Reference { get; init; }
+
+    [JsonPropertyName("total")]
+    public required Money Total { get; init; }
+
+    [JsonPropertyName("balance")]
+    public required Money Balance { get; init; }
+}
+
+public sealed record TableBillCall
+{
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("requested_at")]
+    public required string RequestedAt { get; init; }
+
+    [JsonPropertyName("reason")]
+    public required string Reason { get; init; }
+}
+
+/// <summary>What the people at a table owe, from when they sit until they leave.</summary>
+public sealed record TableBill
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("location_id")]
+    public required string LocationId { get; init; }
+
+    /// <summary>`open` while people are at the table; `closed` once it was freed. One of: "open", "closed".</summary>
+    [JsonPropertyName("status")]
+    public required string Status { get; init; }
+
+    /// <summary>Where they sit. Null for a bill at no table, as one kept at the bar.</summary>
+    [JsonPropertyName("table")]
+    public required TableBillTable? Table { get; init; }
+
+    /// <summary>Who it is for, when it was opened at no table. It stays once they sit down.</summary>
+    [JsonPropertyName("name")]
+    public required string? Name { get; init; }
+
+    /// <summary>People at the table. Null until someone says.</summary>
+    [JsonPropertyName("guests")]
+    public required long? Guests { get; init; }
+
+    /// <summary>Of them, those who pay no cover charge, such as children.</summary>
+    [JsonPropertyName("exempt_guests")]
+    public required long ExemptGuests { get; init; }
+
+    /// <summary>Who serves it, the first one first.</summary>
+    [JsonPropertyName("waiters")]
+    public required IReadOnlyList<TableBillWaitersItem> Waiters { get; init; }
+
+    /// <summary>The orders on it, oldest first, without the cancelled ones. Read one's items with `GET /orders/{id}`.</summary>
+    [JsonPropertyName("orders")]
+    public required IReadOnlyList<TableBillOrdersItem> Orders { get; init; }
+
+    /// <summary>The discount code all its orders are priced with.</summary>
+    [JsonPropertyName("discount_code")]
+    public required string? DiscountCode { get; init; }
+
+    /// <summary>What its orders add up to, cover charge included.</summary>
+    [JsonPropertyName("total")]
+    public required Money Total { get; init; }
+
+    /// <summary>What was collected of it, less what was given back.</summary>
+    [JsonPropertyName("paid")]
+    public required Money Paid { get; init; }
+
+    /// <summary>What is still owed.</summary>
+    [JsonPropertyName("balance")]
+    public required Money Balance { get; init; }
+
+    /// <summary>What was left as a tip. It is never part of `total`.</summary>
+    [JsonPropertyName("tips")]
+    public required Money Tips { get; init; }
+
+    /// <summary>They asked for someone at the table, and for what. Null once attended.</summary>
+    [JsonPropertyName("call")]
+    public required TableBillCall? Call { get; init; }
+
+    /// <summary>When they asked for the bill.</summary>
+    [JsonPropertyName("bill_requested_at")]
+    public required string? BillRequestedAt { get; init; }
+
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("opened_at")]
+    public required string OpenedAt { get; init; }
+
+    [JsonPropertyName("closed_at")]
+    public required string? ClosedAt { get; init; }
+
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("created_at")]
+    public required string CreatedAt { get; init; }
+
+    /// <summary>When the bill itself last changed. Its orders and their payments keep their own.</summary>
+    [JsonPropertyName("updated_at")]
+    public required string UpdatedAt { get; init; }
+}
+
+public sealed record TableBillCreate
+{
+    /// <summary>The table, from `GET /tables`. Leave it out and send `name` for a bill at no table.</summary>
+    [JsonPropertyName("table_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TableId { get; init; }
+
+    /// <summary>Who a bill at no table is for, as one kept at the bar. It has at least one letter. `moveTableBill` takes it to a table once they sit down.</summary>
+    [JsonPropertyName("name")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+
+    /// <summary>People at the table, whom the cover charge counts.</summary>
+    [JsonPropertyName("guests")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Guests { get; init; }
+
+    /// <summary>Of them, those who pay no cover charge.</summary>
+    [JsonPropertyName("exempt_guests")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? ExemptGuests { get; init; }
+
+    /// <summary>Who serves it, from `waiters` of `GET /dining-settings`.</summary>
+    [JsonPropertyName("waiter_ids")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WaiterIds { get; init; }
+}
+
+public sealed record TableBillList : IPage<TableBill>
+{
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("data")]
+    public required IReadOnlyList<TableBill> Data { get; init; }
+
+    /// <summary>Send it as `cursor` to read the next page. Null on the last page.</summary>
+    [JsonPropertyName("next_cursor")]
+    public required string? NextCursor { get; init; }
+}
+
+public sealed record TableBillMove
+{
+    /// <summary>Where they sit now. A table with an open bill of its own joins it.</summary>
+    [JsonPropertyName("table_id")]
+    public required string TableId { get; init; }
+}
+
+public sealed record TableBillOrderItemsItemAnswersItem
+{
+    /// <summary>The `id` of an answer of one of the product's `options`.</summary>
+    [JsonPropertyName("answer_id")]
+    public required string AnswerId { get; init; }
+
+    /// <summary>How many units of the line take it. Left out, all of them.</summary>
+    [JsonPropertyName("quantity")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Quantity { get; init; }
+}
+
+public sealed record TableBillOrderItemsItem
+{
+    /// <summary>The product's `id`, or `ext:` followed by your `external_id`.</summary>
+    [JsonPropertyName("product_id")]
+    public required string ProductId { get; init; }
+
+    [JsonPropertyName("quantity")]
+    public required long Quantity { get; init; }
+
+    [JsonPropertyName("notes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes { get; init; }
+
+    /// <summary>The answers to the product's `options`. An option left unanswered takes its default; a required one without a default must be answered.</summary>
+    [JsonPropertyName("answers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TableBillOrderItemsItemAnswersItem>? Answers { get; init; }
+}
+
+public sealed record TableBillOrder
+{
+    /// <summary>Your own id for the order. Sending the same one again places nothing new and answers with the order already placed, so a retry is safe.</summary>
+    [JsonPropertyName("external_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExternalId { get; init; }
+
+    /// <summary>Who orders: the customer's `id`, or `ext:` followed by your `external_id`. Left out, nobody in particular.</summary>
+    [JsonPropertyName("customer_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CustomerId { get; init; }
+
+    [JsonPropertyName("items")]
+    public required IReadOnlyList<TableBillOrderItemsItem> Items { get; init; }
+
+    /// <summary>For the kitchen, about the whole order.</summary>
+    [JsonPropertyName("notes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes { get; init; }
+}
+
+/// <summary>What was collected, without the tip. Left out, it is everything the bill still owes. It pays the oldest orders first.</summary>
+public sealed record TableBillPaymentAmount
+{
+    [JsonPropertyName("amount")]
+    public required long Amount { get; init; }
+
+    [JsonPropertyName("currency")]
+    public required string Currency { get; init; }
+}
+
+public sealed record TableBillPaymentTipAmount
+{
+    [JsonPropertyName("amount")]
+    public required long Amount { get; init; }
+
+    [JsonPropertyName("currency")]
+    public required string Currency { get; init; }
+}
+
+/// <summary>What they left on top, kept apart from the sale.</summary>
+public sealed record TableBillPaymentTip
+{
+    [JsonPropertyName("amount")]
+    public required TableBillPaymentTipAmount Amount { get; init; }
+
+    /// <summary>How the tip was left. Left out, like the payment. One of: "cash", "bank_transfer", "card", "other".</summary>
+    [JsonPropertyName("method")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Method { get; init; }
+
+    /// <summary>Whose it is, shared in equal parts. Left out, of who serves the table; with nobody serving, the whole team's.</summary>
+    [JsonPropertyName("waiter_ids")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WaiterIds { get; init; }
+}
+
+public sealed record TableBillPayment
+{
+    /// <summary>How it was paid. One of: "cash", "bank_transfer", "card", "other".</summary>
+    [JsonPropertyName("method")]
+    public required string Method { get; init; }
+
+    /// <summary>What was collected, without the tip. Left out, it is everything the bill still owes. It pays the oldest orders first.</summary>
+    [JsonPropertyName("amount")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TableBillPaymentAmount? Amount { get; init; }
+
+    /// <summary>What they left on top, kept apart from the sale.</summary>
+    [JsonPropertyName("tip")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TableBillPaymentTip? Tip { get; init; }
+
+    /// <summary>`true` frees the table once nothing is owed. Left out, it stays open.</summary>
+    [JsonPropertyName("close")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Close { get; init; }
+
+    /// <summary>Your id for the payment. Sending the same one again records nothing new, so a retry is safe.</summary>
+    [JsonPropertyName("external_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExternalId { get; init; }
+
+    [JsonPropertyName("note")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Note { get; init; }
+}
+
+public sealed record TableBillUpdate
+{
+    /// <summary>People at the table now. Their cover charges are added to the bill or taken off it.</summary>
+    [JsonPropertyName("guests")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Guests { get; init; }
+
+    /// <summary>Of them, those who pay no cover charge.</summary>
+    [JsonPropertyName("exempt_guests")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? ExemptGuests { get; init; }
+
+    /// <summary>Who serves it from now on, all of them.</summary>
+    [JsonPropertyName("waiter_ids")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WaiterIds { get; init; }
+
+    /// <summary>`true` tells the team the table asked for the bill; `false` that somebody took it.</summary>
+    [JsonPropertyName("bill_requested")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? BillRequested { get; init; }
+
+    /// <summary>Somebody went to the table that was calling.</summary>
+    [JsonPropertyName("call_answered")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CallAnswered { get; init; }
+}
+
+public sealed record TableReservationCustomer
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("external_id")]
+    public required string? ExternalId { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string? Name { get; init; }
+
+    [JsonPropertyName("phone")]
+    public required string? Phone { get; init; }
+}
+
+public sealed record TableReservationTable
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record TableReservationArea
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record TableReservationDeposit
+{
+    [JsonPropertyName("total")]
+    public required Money Total { get; init; }
+
+    /// <summary>What the business collected and still keeps, online or by hand: everything collected less `refunded`.</summary>
+    [JsonPropertyName("paid")]
+    public required Money Paid { get; init; }
+
+    /// <summary>What was given back to the customer, of what they had paid.</summary>
+    [JsonPropertyName("refunded")]
+    public required Money Refunded { get; init; }
+
+    /// <summary>What is still owed: `total` less everything collected, which is `paid` plus `refunded`, and never below 0. A refund does not reopen the debt: paid in full and then refunded in full, it reads `paid` 0, `refunded` the total and `balance` 0.</summary>
+    [JsonPropertyName("balance")]
+    public required Money Balance { get; init; }
+}
+
+/// <summary>A table kept for a customer.</summary>
+public sealed record TableReservation
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    /// <summary>Its number, as the business and the customer read it.</summary>
+    [JsonPropertyName("reference")]
+    public required string Reference { get; init; }
+
+    /// <summary>Your own id for it, when your system made it. Use it to address the reservation as `ext:&lt;external_id&gt;`.</summary>
+    [JsonPropertyName("external_id")]
+    public required string? ExternalId { get; init; }
+
+    [JsonPropertyName("location_id")]
+    public required string LocationId { get; init; }
+
+    /// <summary>`awaiting_deposit` waits for the customer to pay to keep the table, until `expires_at`; `confirmed` keeps it; `seated` arrived; `no_show` did not come; `canceled` will not happen. One of: "awaiting_deposit", "confirmed", "seated", "no_show", "canceled".</summary>
+    [JsonPropertyName("status")]
+    public required string Status { get; init; }
+
+    [JsonPropertyName("customer")]
+    public required TableReservationCustomer Customer { get; init; }
+
+    [JsonPropertyName("guests")]
+    public required long Guests { get; init; }
+
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("starts_at")]
+    public required string StartsAt { get; init; }
+
+    /// <summary>Until when the table is kept for them.</summary>
+    [JsonPropertyName("ends_at")]
+    public required string EndsAt { get; init; }
+
+    /// <summary>The table the team gave them. Null: any that is free when they come.</summary>
+    [JsonPropertyName("table")]
+    public required TableReservationTable? Table { get; init; }
+
+    /// <summary>The part of the room they asked for. Null: any.</summary>
+    [JsonPropertyName("area")]
+    public required TableReservationArea? Area { get; init; }
+
+    [JsonPropertyName("notes")]
+    public required string? Notes { get; init; }
+
+    /// <summary>What they pay to keep the table, taken off their bill. Null when nothing was asked.</summary>
+    [JsonPropertyName("deposit")]
+    public required TableReservationDeposit? Deposit { get; init; }
+
+    /// <summary>The table bill opened when they sat down.</summary>
+    [JsonPropertyName("bill_id")]
+    public required string? BillId { get; init; }
+
+    /// <summary>Where it came from: WhatsApp, the panel (`dashboard`) or this API, mostly. One of: "whatsapp", "dashboard", "counter", "import", "api", "system".</summary>
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+
+    /// <summary>Until when the deposit can be paid.</summary>
+    [JsonPropertyName("expires_at")]
+    public required string? ExpiresAt { get; init; }
+
+    [JsonPropertyName("seated_at")]
+    public required string? SeatedAt { get; init; }
+
+    [JsonPropertyName("no_show_at")]
+    public required string? NoShowAt { get; init; }
+
+    [JsonPropertyName("canceled_at")]
+    public required string? CanceledAt { get; init; }
+
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("created_at")]
+    public required string CreatedAt { get; init; }
+
+    /// <summary>A moment in UTC, in ISO 8601.</summary>
+    [JsonPropertyName("updated_at")]
+    public required string UpdatedAt { get; init; }
+}
+
+public sealed record TableReservationCancel
+{
+    /// <summary>Whether the customer is told on WhatsApp. Left out, they are.</summary>
+    [JsonPropertyName("notify_customer")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? NotifyCustomer { get; init; }
+}
+
+public sealed record TableReservationCreate
+{
+    /// <summary>Your own id for the reservation. Sending the same one again makes nothing new and answers with the one already made, so a retry is safe.</summary>
+    [JsonPropertyName("external_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExternalId { get; init; }
+
+    /// <summary>Who it is for: the customer's `id`, or `ext:` followed by your `external_id`. Create the customer first with `PUT /customers/{id}`.</summary>
+    [JsonPropertyName("customer_id")]
+    public required string CustomerId { get; init; }
+
+    /// <summary>When they come, in ISO 8601: one of the times of `GET /table-availability`.</summary>
+    [JsonPropertyName("starts_at")]
+    public required string StartsAt { get; init; }
+
+    [JsonPropertyName("guests")]
+    public required long Guests { get; init; }
+
+    /// <summary>A table for them, from `GET /tables`. Left out, any that is free when they come.</summary>
+    [JsonPropertyName("table_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TableId { get; init; }
+
+    /// <summary>The part of the room they asked for, from `areas` of `GET /dining-settings`. Left out, any.</summary>
+    [JsonPropertyName("area_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AreaId { get; init; }
+
+    /// <summary>What they asked for.</summary>
+    [JsonPropertyName("notes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes { get; init; }
+
+    /// <summary>Whether the customer is told on WhatsApp. Left out, they are.</summary>
+    [JsonPropertyName("notify_customer")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? NotifyCustomer { get; init; }
+
+    /// <summary>For a system the team operates: `true` reserves as the team can, over a full room, outside the hours and past what customers may reserve on their own. Left out, `false`.</summary>
+    [JsonPropertyName("override_rules")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OverrideRules { get; init; }
+}
+
+public sealed record TableReservationList : IPage<TableReservation>
+{
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("data")]
+    public required IReadOnlyList<TableReservation> Data { get; init; }
+
+    /// <summary>Send it as `cursor` to read the next page. Null on the last page.</summary>
+    [JsonPropertyName("next_cursor")]
+    public required string? NextCursor { get; init; }
+}
+
+public sealed record TableReservationSeat
+{
+    /// <summary>The table they sit at.</summary>
+    [JsonPropertyName("table_id")]
+    public required string TableId { get; init; }
+
+    /// <summary>`true` sits them at a table that is taken, on its bill. Left out, a taken table is refused.</summary>
+    [JsonPropertyName("join")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Join { get; init; }
+}
+
+public sealed record TableReservationUpdate
+{
+    /// <summary>When they come now, in ISO 8601.</summary>
+    [JsonPropertyName("starts_at")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StartsAt { get; init; }
+
+    [JsonPropertyName("guests")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Guests { get; init; }
+
+    /// <summary>Another table for them; `null` leaves it for when they come.</summary>
+    [JsonPropertyName("table_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string?> TableId { get; init; }
+
+    /// <summary>Another part of the room; `null` is any.</summary>
+    [JsonPropertyName("area_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string?> AreaId { get; init; }
+
+    /// <summary>What they asked for; `null` clears it.</summary>
+    [JsonPropertyName("notes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string?> Notes { get; init; }
+
+    /// <summary>Whether a customer whose time changed is told on WhatsApp. Left out, they are.</summary>
+    [JsonPropertyName("notify_customer")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? NotifyCustomer { get; init; }
+
+    /// <summary>For a system the team operates: `true` reserves as the team can, over a full room, outside the hours and past what customers may reserve on their own. Left out, `false`.</summary>
+    [JsonPropertyName("override_rules")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OverrideRules { get; init; }
+}
+
 /// <summary>The event it carries. Read it whole from the events feed by its `id`.</summary>
 public sealed record WebhookDeliveryEvent
 {
@@ -9986,7 +11246,7 @@ public sealed record WebhookEndpoint
     [JsonPropertyName("url")]
     public required string Url { get; init; }
 
-    /// <summary>The event types it hears about. Empty, for an endpoint made in the panel, is every event except `message.received` and `record.completed`. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
+    /// <summary>The event types it hears about. Empty, for an endpoint made in the panel, is every event except `message.received` and `record.completed`. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "table_bill.opened", "table_bill.updated", "table_bill.closed", "table_reservation.created", "table_reservation.updated", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
     [JsonPropertyName("events")]
     public required IReadOnlyList<string> Events { get; init; }
 
@@ -10019,7 +11279,7 @@ public sealed record WebhookEndpointCreate
     [JsonPropertyName("url")]
     public required string Url { get; init; }
 
-    /// <summary>The event types it hears about. The key must be able to read each one: an event needs the read scope of what it is about, and naming one the key cannot read answers `auth.insufficient_scope`. Empty is every event the key may read, written out in the answer's `events`, except `message.received` and `record.completed`, which have to be named. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
+    /// <summary>The event types it hears about. The key must be able to read each one: an event needs the read scope of what it is about, and naming one the key cannot read answers `auth.insufficient_scope`. Empty is every event the key may read, written out in the answer's `events`, except `message.received` and `record.completed`, which have to be named. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "table_bill.opened", "table_bill.updated", "table_bill.closed", "table_reservation.created", "table_reservation.updated", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
     [JsonPropertyName("events")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Events { get; init; }
@@ -10040,7 +11300,7 @@ public sealed record WebhookEndpointCreated
     [JsonPropertyName("url")]
     public required string Url { get; init; }
 
-    /// <summary>The event types it hears about. Empty, for an endpoint made in the panel, is every event except `message.received` and `record.completed`. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
+    /// <summary>The event types it hears about. Empty, for an endpoint made in the panel, is every event except `message.received` and `record.completed`. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "table_bill.opened", "table_bill.updated", "table_bill.closed", "table_reservation.created", "table_reservation.updated", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
     [JsonPropertyName("events")]
     public required IReadOnlyList<string> Events { get; init; }
 
@@ -10099,7 +11359,7 @@ public sealed record WebhookEndpointUpdate
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Enabled { get; init; }
 
-    /// <summary>The event types it hears about. The key must be able to read each one: an event needs the read scope of what it is about, and naming one the key cannot read answers `auth.insufficient_scope`. Empty is every event the key may read, written out in the answer's `events`, except `message.received` and `record.completed`, which have to be named. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
+    /// <summary>The event types it hears about. The key must be able to read each one: an event needs the read scope of what it is about, and naming one the key cannot read answers `auth.insufficient_scope`. Empty is every event the key may read, written out in the answer's `events`, except `message.received` and `record.completed`, which have to be named. One of: "order.created", "order.updated", "order.overdue", "order_intake.updated", "product.created", "product.updated", "product.deleted", "product.stock_changed", "table_bill.opened", "table_bill.updated", "table_bill.closed", "table_reservation.created", "table_reservation.updated", "booking.created", "booking.updated", "class_session.created", "class_session.updated", "enrollment.created", "enrollment.updated", "enrollment.waitlist_offered", "membership.created", "membership.updated", "membership.payment_due", "membership.payment_paid", "membership.expired", "membership.plan_change_requested", "membership.renewal_requested", "check_in.created", "work_order.created", "work_order.updated", "asset.created", "asset.updated", "service.created", "service.updated", "professional.created", "professional.updated", "block.created", "block.deleted", "customer.created", "customer.updated", "record.completed", "conversation.handoff_requested", "conversation.resolved", "message.received", "survey.responded", "payment.created", "payment.paid", "payment.failed", "payment.expired", "payment.canceled", "payment.refunded", "payment.review_required", "payment.disputed", "invoice.issued", "credit_note.issued".</summary>
     [JsonPropertyName("events")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Events { get; init; }
@@ -10602,6 +11862,16 @@ public sealed record CancelPaymentRequestBody
 }
 
 public sealed record CancelLiveChargeBody
+{
+
+}
+
+public sealed record CloseTableBillBody
+{
+
+}
+
+public sealed record MarkTableReservationNoShowBody
 {
 
 }
